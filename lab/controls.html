@@ -1,0 +1,369 @@
+<dialog id="labDialog" class="lab-dlg" aria-labelledby="labTitle" aria-describedby="labSub">
+  <div class="lab-shell">
+    <header class="lab-head">
+      <div class="lab-id">
+        <div class="lab-eyebrow mono"><span class="lab-dot" aria-hidden="true"></span>RELAY 07 · PRACTICE · NO XP OR RECORDS</div>
+        <h2 id="labTitle">COMBAT <em>LAB</em></h2>
+        <p id="labSub" class="lab-sub mono">Pick one wave. Play it with friends or watch a bot squad try it.</p>
+      </div>
+      <button type="button" id="labClose" class="lab-close mono" aria-label="Close combat lab" autofocus>CLOSE <kbd>ESC</kbd></button>
+    </header>
+
+    <div class="lab-body">
+      <section class="lab-codebar" aria-label="Setup code">
+        <label class="lab-code-lbl mono" for="labCode">CODE</label>
+        <input id="labCode" class="lab-code-input mono" type="text" spellcheck="false" autocomplete="off" placeholder="Paste DA1- setup code" aria-describedby="labError labNotice">
+        <p id="labNotice" class="lab-msg lab-msg-ok mono" role="status" aria-live="polite" hidden></p>
+        <button type="button" id="labLoad" class="lab-btn-sm mono" aria-label="Load setup code">LOAD</button>
+        <button type="button" id="labCopy" class="lab-btn-sm lab-btn-aqua mono" aria-label="Copy setup code">COPY</button>
+      </section>
+
+      <p id="labError" class="lab-msg lab-msg-err mono" role="alert" hidden></p>
+
+      <section class="lab-presets-wrap" aria-label="Encounter presets">
+        <span class="lab-kicker mono">CHANNELS</span>
+        <div id="labPresets" class="lab-presets" role="group" aria-label="Encounter presets"></div>
+      </section>
+
+      <div class="lab-main">
+        <section class="lab-stage" aria-label="Encounter preview">
+          <div class="lab-visual">
+            <svg id="labRadar" class="lab-radar" viewBox="0 0 420 204" role="img" aria-labelledby="labRadarTitle labRadarDesc">
+              <title id="labRadarTitle">Relay 07 encounter preview</title>
+              <desc id="labRadarDesc"></desc>
+              <defs>
+                <linearGradient id="labSkyGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#190c22"/>
+                  <stop offset="58%" stop-color="#351935"/>
+                  <stop offset="100%" stop-color="#6b3242"/>
+                </linearGradient>
+                <radialGradient id="labSunGlow" cx="0.5" cy="0.5" r="0.5">
+                  <stop offset="0%" stop-color="#f4c79c" stop-opacity="0.65"/>
+                  <stop offset="45%" stop-color="#ff6b3d" stop-opacity="0.22"/>
+                  <stop offset="100%" stop-color="#ff6b3d" stop-opacity="0"/>
+                </radialGradient>
+                <linearGradient id="labFloorGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#1a0d22"/>
+                  <stop offset="100%" stop-color="#110817"/>
+                </linearGradient>
+                <linearGradient id="labFlankN" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#ff4a1f" stop-opacity="0.45"/>
+                  <stop offset="100%" stop-color="#ff4a1f" stop-opacity="0"/>
+                </linearGradient>
+                <linearGradient id="labFlankS" x1="0" y1="1" x2="0" y2="0">
+                  <stop offset="0%" stop-color="#ff4a1f" stop-opacity="0.45"/>
+                  <stop offset="100%" stop-color="#ff4a1f" stop-opacity="0"/>
+                </linearGradient>
+                <linearGradient id="labFlankW" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stop-color="#ff4a1f" stop-opacity="0.45"/>
+                  <stop offset="100%" stop-color="#ff4a1f" stop-opacity="0"/>
+                </linearGradient>
+                <linearGradient id="labFlankE" x1="1" y1="0" x2="0" y2="0">
+                  <stop offset="0%" stop-color="#ff4a1f" stop-opacity="0.45"/>
+                  <stop offset="100%" stop-color="#ff4a1f" stop-opacity="0"/>
+                </linearGradient>
+              </defs>
+
+              <rect x="0" y="0" width="420" height="204" fill="url(#labFloorGrad)"/>
+              <rect x="0" y="0" width="420" height="62" fill="url(#labSkyGrad)"/>
+              <circle cx="352" cy="46" r="50" fill="url(#labSunGlow)"/>
+
+              <polygon points="0,62 0,44 30,28 66,40 104,20 144,35 186,26 226,38 268,18 308,33 348,22 390,36 420,27 420,62" fill="#3a1e3c" opacity="0.88"/>
+              <polygon points="0,62 0,53 38,45 80,52 132,42 184,50 246,44 294,49 352,42 420,50 420,62" fill="#1c0d23"/>
+              <path d="M18 53 L21 44 L24 53 M26 53 L29 46 L32 53 M276 49 L279 41 L282 49 M336 46 L339 38 L342 46 M382 49 L385 41 L388 49" fill="#150a1b"/>
+
+              <g class="lab-tower" aria-hidden="true">
+                <path d="M302 50 L308 11 L314 50" fill="none" stroke="#f4e8d0" stroke-width="1.35" stroke-linejoin="round" opacity="0.88"/>
+                <path d="M304.2 38 H311.8 M305.5 28 H310.5 M303.2 44 L312.5 38 M304.2 38 L311 32" fill="none" stroke="#f4e8d0" stroke-width="0.9" opacity="0.55"/>
+                <circle cx="312.5" cy="24" r="2.2" fill="#ff6b3d" opacity="0.85"/>
+                <circle cx="303.5" cy="20" r="1.8" fill="#74e3cf" opacity="0.85"/>
+                <path d="M303.2 13.5 A5.5 5.5 0 0 1 303.2 6.5 M312.8 6.5 A5.5 5.5 0 0 1 312.8 13.5" fill="none" stroke="#f4e8d0" stroke-width="1.2" stroke-linecap="round" opacity="0.85"/>
+                <path class="lab-arc" d="M299.6 15.5 A9.5 9.5 0 0 1 299.6 4.5 M316.4 4.5 A9.5 9.5 0 0 1 316.4 15.5" fill="none" stroke="#ff4a1f" stroke-width="1.2" stroke-linecap="round"/>
+                <circle cx="308" cy="10" r="2.2" fill="#ff4a1f"/>
+              </g>
+
+              <g class="lab-scope" aria-hidden="true">
+                <text x="14" y="15" class="lab-svg-meta">RELAY 07 · 2,840M</text>
+                <line x1="14" y1="36" x2="178" y2="36" stroke="#f4e8d0" stroke-opacity="0.16" stroke-width="1"/>
+                <polyline id="labWaveLine" fill="none" stroke="#74e3cf" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+                <text id="labScopeNote" x="14" y="55" class="lab-svg-sub"></text>
+              </g>
+
+              <line x1="0" y1="62" x2="420" y2="62" stroke="#f4e8d0" stroke-opacity="0.14" stroke-width="1"/>
+
+              <g class="lab-arena" aria-hidden="true">
+                <rect x="116" y="82" width="188" height="102" rx="4" fill="#170b1e" stroke="#f4e8d0" stroke-opacity="0.22" stroke-width="1"/>
+                <line x1="210" y1="82" x2="210" y2="184" stroke="#f4e8d0" stroke-opacity="0.06" stroke-width="1"/>
+                <line x1="116" y1="133" x2="304" y2="133" stroke="#f4e8d0" stroke-opacity="0.06" stroke-width="1"/>
+
+                <g fill="#2b1735" stroke="#f4e8d0" stroke-opacity="0.24" stroke-width="0.9">
+                  <rect x="165" y="112" width="16" height="5" rx="1"/>
+                  <rect x="199" y="99" width="16" height="4.5" rx="1"/>
+                  <rect x="239" y="113" width="18" height="3.8" rx="1"/>
+                  <rect x="154" y="133" width="11" height="8.5" rx="1"/>
+                  <rect x="254" y="133" width="12" height="8.5" rx="1"/>
+                  <rect x="168" y="155" width="14" height="4.6" rx="1"/>
+                  <rect x="237" y="155" width="16" height="4.2" rx="1"/>
+                  <rect x="266" y="96" width="12" height="5.6" rx="1"/>
+                </g>
+
+                <g opacity="0.45">
+                  <ellipse cx="210" cy="161" rx="23" ry="12" fill="none" stroke="#ffc857" stroke-width="1" stroke-dasharray="3 2"/>
+                  <path d="M204 156 V166 M216 156 V166 M204 161 H216" fill="none" stroke="#ffc857" stroke-width="1.2"/>
+                </g>
+
+                <g id="labUplinkRing" class="lab-uplink">
+                  <ellipse cx="210" cy="126" rx="22" ry="13" fill="#ff4a1f" fill-opacity="0.16" stroke="#ff4a1f" stroke-width="1.6"/>
+                  <ellipse class="lab-uplink-pulse" cx="210" cy="126" rx="28" ry="16.5" fill="none" stroke="#ffb794" stroke-opacity="0.6" stroke-width="1" stroke-dasharray="4 3"/>
+                  <text x="210" y="129" text-anchor="middle" class="lab-svg-uplink">UPLINK</text>
+                </g>
+
+                <g id="labOps">
+                  <circle id="labOp0" cx="204" cy="159" r="3.4" fill="#ff6a3d" stroke="#140b19" stroke-width="1.2"/>
+                  <circle id="labOp1" cx="216" cy="159" r="3.4" fill="#74e3cf" stroke="#140b19" stroke-width="1.2"/>
+                  <circle id="labOp2" cx="198" cy="164" r="3.4" fill="#ffc857" stroke="#140b19" stroke-width="1.2"/>
+                  <circle id="labOp3" cx="222" cy="164" r="3.4" fill="#b79cff" stroke="#140b19" stroke-width="1.2"/>
+                </g>
+              </g>
+
+              <g id="labFlank0" class="lab-flank" data-side="0" aria-hidden="true">
+                <rect x="128" y="82" width="164" height="14" fill="url(#labFlankN)" class="lab-flank-glow"/>
+                <path d="M168 74 L173 79 L178 74 M205 74 L210 79 L215 74 M242 74 L247 79 L252 74" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                <text x="210" y="72" text-anchor="middle" class="lab-svg-dir">NORTH</text>
+              </g>
+
+              <g id="labFlank1" class="lab-flank" data-side="1" aria-hidden="true">
+                <rect x="290" y="92" width="14" height="82" fill="url(#labFlankE)" class="lab-flank-glow"/>
+                <path d="M316 112 L310 117 L316 122 M316 128 L310 133 L316 138 M316 144 L310 149 L316 154" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                <text x="326" y="136" class="lab-svg-dir">EAST</text>
+              </g>
+
+              <g id="labFlank2" class="lab-flank" data-side="2" aria-hidden="true">
+                <rect x="128" y="170" width="164" height="14" fill="url(#labFlankS)" class="lab-flank-glow"/>
+                <path d="M168 192 L173 187 L178 192 M205 192 L210 187 L215 192 M242 192 L247 187 L252 192" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                <text x="210" y="201" text-anchor="middle" class="lab-svg-dir">SOUTH</text>
+              </g>
+
+              <g id="labFlank3" class="lab-flank" data-side="3" aria-hidden="true">
+                <rect x="116" y="92" width="14" height="82" fill="url(#labFlankW)" class="lab-flank-glow"/>
+                <path d="M104 112 L110 117 L104 122 M104 128 L110 133 L104 138 M104 144 L110 149 L104 154" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                <text x="94" y="136" text-anchor="end" class="lab-svg-dir">WEST</text>
+              </g>
+
+              <g id="labSwarm" aria-hidden="true"></g>
+            </svg>
+          </div>
+
+          <div class="lab-brief">
+            <div class="lab-hero-row">
+              <div class="lab-count-block">
+                <b id="labTotalCount" class="lab-total">0</b>
+                <span class="lab-total-lbl mono" id="labTotalLbl">HOSTILES</span>
+              </div>
+              <div class="lab-hero-copy">
+                <div class="lab-hero-meta mono" id="labHeroMeta"></div>
+                <div class="lab-hero-tag" id="labHeroTag"></div>
+                <div class="lab-hero-entry mono" id="labHeroEntry"></div>
+              </div>
+            </div>
+
+            <div class="lab-mixbar" aria-label="Enemy composition">
+              <div class="lab-bar-track" aria-hidden="true">
+                <i id="labBarWalkers" class="is-w"></i>
+                <i id="labBarRunners" class="is-r"></i>
+                <i id="labBarBrutes" class="is-b"></i>
+              </div>
+              <div class="lab-bar-legend mono">
+                <span class="lab-leg is-w"><i aria-hidden="true"></i><b id="labPrevWalkers">0</b> WALKERS</span>
+                <span class="lab-leg is-r"><i aria-hidden="true"></i><b id="labPrevRunners">0</b> RUNNERS</span>
+                <span class="lab-leg is-b"><i aria-hidden="true"></i><b id="labPrevBrutes">0</b> BRUTES</span>
+              </div>
+            </div>
+
+            <dl class="lab-specs mono">
+              <div class="lab-spec">
+                <dt>CADENCE</dt>
+                <dd id="labSpecCadence"></dd>
+              </div>
+              <div class="lab-spec">
+                <dt>SCALING</dt>
+                <dd id="labSpecScale"></dd>
+              </div>
+              <div class="lab-spec lab-spec-wide">
+                <dt>LOADOUT</dt>
+                <dd id="labSpecLoadout"></dd>
+              </div>
+            </dl>
+
+            <div id="labDelta" class="lab-delta mono" hidden></div>
+          </div>
+        </section>
+
+        <section class="lab-controls" aria-label="Encounter controls">
+          <div class="lab-field">
+            <span class="lab-kicker mono">MODE</span>
+            <div class="lab-seg lab-seg-2" role="radiogroup" aria-label="Game mode">
+              <button type="button" class="lab-seg-btn" data-lab-mode="survival" role="radio" aria-checked="true">SURVIVAL <small>CLEAR WAVE</small></button>
+              <button type="button" class="lab-seg-btn" data-lab-mode="uplink" role="radio" aria-checked="false">UPLINK <small>HOLD SIGNAL</small></button>
+            </div>
+          </div>
+
+          <div class="lab-row-2">
+            <div class="lab-field">
+              <label class="lab-kicker mono" for="labWave">WAVE (1–50)</label>
+              <div class="lab-stepper">
+                <button type="button" id="labWaveDown" class="lab-step-btn mono" aria-label="Decrease wave">−</button>
+                <input id="labWave" class="lab-num mono" type="number" min="1" max="50" step="1" inputmode="numeric">
+                <button type="button" id="labWaveUp" class="lab-step-btn mono" aria-label="Increase wave">+</button>
+              </div>
+            </div>
+
+            <div class="lab-field">
+              <span class="lab-kicker mono">PREVIEW &amp; BOTS</span>
+              <div class="lab-seg lab-seg-4" role="radiogroup" aria-label="Preview and bot squad size">
+                <button type="button" class="lab-seg-btn mono" data-lab-players="1" role="radio" aria-checked="true" aria-label="1 player">1P</button>
+                <button type="button" class="lab-seg-btn mono" data-lab-players="2" role="radio" aria-checked="false" aria-label="2 players">2P</button>
+                <button type="button" class="lab-seg-btn mono" data-lab-players="3" role="radio" aria-checked="false" aria-label="3 players">3P</button>
+                <button type="button" class="lab-seg-btn mono" data-lab-players="4" role="radio" aria-checked="false" aria-label="4 players">4P</button>
+              </div>
+            </div>
+          </div>
+
+          <p id="labScaleNote" class="lab-note mono">Bots use the selected size. Co-op scales to the team. Custom counts stay fixed.</p>
+
+          <div class="lab-field">
+            <span class="lab-kicker mono">INCOMING SIDE</span>
+            <div class="lab-seg lab-seg-6" role="radiogroup" aria-label="Incoming direction">
+              <button type="button" class="lab-seg-btn mono" data-lab-entry="wave" role="radio" aria-checked="true" aria-label="Wave default direction">WAVE</button>
+              <button type="button" class="lab-seg-btn mono" data-lab-entry="all" role="radio" aria-checked="false" aria-label="All sides">ALL</button>
+              <button type="button" class="lab-seg-btn mono" data-lab-entry="north" role="radio" aria-checked="false" aria-label="North">N</button>
+              <button type="button" class="lab-seg-btn mono" data-lab-entry="east" role="radio" aria-checked="false" aria-label="East">E</button>
+              <button type="button" class="lab-seg-btn mono" data-lab-entry="south" role="radio" aria-checked="false" aria-label="South">S</button>
+              <button type="button" class="lab-seg-btn mono" data-lab-entry="west" role="radio" aria-checked="false" aria-label="West">W</button>
+            </div>
+          </div>
+
+          <div class="lab-field">
+            <span class="lab-kicker mono">SPAWN PACE</span>
+            <div class="lab-seg lab-seg-4" role="radiogroup" aria-label="Spawn pace">
+              <button type="button" class="lab-seg-btn mono" data-lab-pace="0.5" role="radio" aria-checked="false" aria-label="0.5 times pace">0.5×</button>
+              <button type="button" class="lab-seg-btn mono" data-lab-pace="1" role="radio" aria-checked="true" aria-label="1 times pace">1×</button>
+              <button type="button" class="lab-seg-btn mono" data-lab-pace="2" role="radio" aria-checked="false" aria-label="2 times pace">2×</button>
+              <button type="button" class="lab-seg-btn mono" data-lab-pace="4" role="radio" aria-checked="false" aria-label="4 times pace">4×</button>
+            </div>
+          </div>
+
+          <details id="labMixDrawer" class="lab-drawer">
+            <summary class="lab-drawer-sum mono">
+              <span class="lab-drawer-title">ENEMY MIX</span>
+              <span id="labMixSummary" class="lab-drawer-val">STANDARD WAVE</span>
+            </summary>
+            <div class="lab-drawer-body">
+              <div class="lab-seg lab-seg-2" role="radiogroup" aria-label="Enemy mix source">
+                <button type="button" class="lab-seg-btn mono" data-lab-mixmode="standard" role="radio" aria-checked="true">STANDARD WAVE</button>
+                <button type="button" class="lab-seg-btn mono" data-lab-mixmode="custom" role="radio" aria-checked="false">CUSTOM COUNTS</button>
+              </div>
+              <div class="lab-mix-grid">
+                <div class="lab-mix-col">
+                  <label class="lab-mix-lbl mono is-w" for="labWalkers">WALKERS</label>
+                  <div class="lab-stepper lab-stepper-sm">
+                    <button type="button" class="lab-step-btn mono" data-lab-mixstep="0" data-dir="-1" aria-label="Decrease walkers">−</button>
+                    <input id="labWalkers" class="lab-num mono" type="number" min="0" max="600" step="1" inputmode="numeric">
+                    <button type="button" class="lab-step-btn mono" data-lab-mixstep="0" data-dir="1" aria-label="Increase walkers">+</button>
+                  </div>
+                </div>
+                <div class="lab-mix-col">
+                  <label class="lab-mix-lbl mono is-r" for="labRunners">RUNNERS</label>
+                  <div class="lab-stepper lab-stepper-sm">
+                    <button type="button" class="lab-step-btn mono" data-lab-mixstep="1" data-dir="-1" aria-label="Decrease runners">−</button>
+                    <input id="labRunners" class="lab-num mono" type="number" min="0" max="600" step="1" inputmode="numeric">
+                    <button type="button" class="lab-step-btn mono" data-lab-mixstep="1" data-dir="1" aria-label="Increase runners">+</button>
+                  </div>
+                </div>
+                <div class="lab-mix-col">
+                  <label class="lab-mix-lbl mono is-b" for="labBrutes">BRUTES</label>
+                  <div class="lab-stepper lab-stepper-sm">
+                    <button type="button" class="lab-step-btn mono" data-lab-mixstep="2" data-dir="-1" aria-label="Decrease brutes">−</button>
+                    <input id="labBrutes" class="lab-num mono" type="number" min="0" max="600" step="1" inputmode="numeric">
+                    <button type="button" class="lab-step-btn mono" data-lab-mixstep="2" data-dir="1" aria-label="Increase brutes">+</button>
+                  </div>
+                </div>
+              </div>
+              <div class="lab-mix-foot mono">
+                <span id="labMixTotal">TOTAL 0 / 600</span>
+                <button type="button" id="labMixReset" class="lab-link mono">USE WAVE MIX</button>
+              </div>
+            </div>
+          </details>
+
+          <details id="labGearDrawer" class="lab-drawer">
+            <summary class="lab-drawer-sum mono">
+              <span class="lab-drawer-title">LOADOUT &amp; CASH</span>
+              <span id="labGearSummary" class="lab-drawer-val">STOCK · $0</span>
+            </summary>
+            <div class="lab-drawer-body">
+              <div class="lab-cash-row">
+                <label class="lab-kicker mono" for="labCash">START CASH</label>
+                <input id="labCash" class="lab-num lab-cash-in mono" type="number" min="0" max="50000" step="1" inputmode="numeric">
+                <div class="lab-cash-quick">
+                  <button type="button" class="lab-btn-sm mono" data-lab-cash="0" aria-label="Set starting cash to zero">$0</button>
+                  <button type="button" class="lab-btn-sm mono" data-lab-cash="1500" aria-label="Set starting cash to 1500">$1.5K</button>
+                  <button type="button" class="lab-btn-sm mono" data-lab-cash="5000" aria-label="Set starting cash to 5000">$5K</button>
+                </div>
+              </div>
+              <div id="labUpgrades" class="lab-upgrades"></div>
+              <div class="lab-mix-foot mono">
+                <span id="labGearWeapon">KR-07 CARBINE</span>
+                <button type="button" id="labGearReset" class="lab-link mono">CLEAR GEAR</button>
+              </div>
+            </div>
+          </details>
+
+          <div class="lab-seed-row">
+            <label class="lab-kicker mono" for="labSeed">SEED</label>
+            <input id="labSeed" class="lab-num lab-seed-in mono" type="number" min="0" max="4294967295" step="1" inputmode="numeric">
+            <button type="button" id="labShuffle" class="lab-btn-sm mono" aria-label="Shuffle seed">SHUFFLE</button>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <footer class="lab-foot">
+      <div id="labFootNormal" class="lab-foot-row">
+        <div class="lab-watch-group">
+          <label class="lab-watch-lbl mono" for="labBotProfile">BOTS</label>
+          <select id="labBotProfile" class="lab-select mono" aria-label="Bot players">
+            <optgroup label="Skill">
+              <option value="casual">Casual</option>
+              <option value="steady" selected>Steady</option>
+              <option value="sharp">Sharp</option>
+            </optgroup>
+            <optgroup label="Personality">
+              <option value="rookie">Rookie</option>
+              <option value="cautious">Cautious</option>
+              <option value="marksman">Marksman</option>
+              <option value="medic">Medic</option>
+              <option value="mixed">Mixed crew</option>
+            </optgroup>
+          </select>
+          <button type="button" id="labWatch" class="lab-act lab-act-quiet">
+            <span>WATCH BOTS</span>
+            <small id="labWatchMeta" class="mono">1P</small>
+          </button>
+        </div>
+        <div class="lab-play-group">
+          <button type="button" id="labHost" class="lab-act">HOST CO-OP</button>
+          <button type="button" id="labSolo" class="lab-act lab-act-primary">PLAY SOLO</button>
+        </div>
+      </div>
+
+      <div id="labFootRoom" class="lab-foot-row lab-foot-room" hidden>
+        <span class="lab-room-note mono" id="labRoomNote">Applies to the current co-op room.</span>
+        <div class="lab-play-group">
+          <button type="button" id="labCancel" class="lab-act">CANCEL</button>
+          <button type="button" id="labApply" class="lab-act lab-act-primary">APPLY TO ROOM</button>
+        </div>
+      </div>
+    </footer>
+  </div>
+</dialog>

@@ -1,0 +1,3 @@
+* text=auto eol=lf
+parts/index.js merge=union
+screen/index.js merge=union
