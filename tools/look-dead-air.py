@@ -11,6 +11,8 @@ import ctypes.wintypes as win
 import importlib.util
 import json
 import random
+import re
+import subprocess
 import sys
 import time
 from collections.abc import Generator
@@ -35,9 +37,17 @@ FIGHTS = {
 }
 # Three walkers, a runner and a brute, all from the side the player faces.
 CLOSE = "DA1-8GM6-5X8J-CB4"
+# Match seconds after the wave starts. The runner arrives long before the walkers, and the brute is last.
+# The player only stands there, so later pictures cost health and by about 25 seconds the player is nearly dead.
+RUNNER_NEAR, WALKERS_NEAR, BRUTE_NEAR = 11.7, 21.7, 22.7
 # One distant walker, so there is time to turn and look in every direction.
 AROUND = {"yard": "DA1-2TTE-CGYC-443", "yard-night": "DA1-2TTE-CGYC-TVZ"}
-SCENES = ["title", "opening", "aim", "close", *AROUND, *FIGHTS]
+# Posed by tools/look-stage.js in a copy of the game made for pictures, so these need no fight to reach them.
+STAGED = ["guns", "signs", "drops", "mast", "leaper", "fence", "busy", "card", "friends"]
+STAGE = HERE.parent / "output" / "look.html"
+# Everything has to fit a small laptop too.
+SMALL = {"busy", "card"}
+SCENES = ["title", "opening", "aim", "close", *AROUND, *FIGHTS, *STAGED]
 
 COUNTERS = """(() => {
   const s = window.__look = {calls: 0, tris: 0, frames: [], on: false};
@@ -157,26 +167,28 @@ def photograph(page: Page, scene: str, out: Path) -> None:
         # A first Survival run in a browser that has never played, where the coaching lines appear.
         page.locator("#btnSolo").click()
         hint = page.locator("#hint")
-        drive.expect(hint).to_contain_text("to move", timeout=8000)
-        page.wait_for_timeout(500)
+        drive.expect(hint).to_contain_text("to move", timeout=drive.limit(8000))
+        drive.hold(page, 500)
         shot("opening-move")
         # Step sideways and back, so the first zombie is still in the crosshair.
         for key in ("a", "d"):
             page.keyboard.down(key)
-            page.wait_for_timeout(450)
+            drive.hold(page, 450)
             page.keyboard.up(key)
-        drive.expect(hint).to_contain_text("to fire")
-        page.wait_for_timeout(500)
+        drive.expect(hint).to_contain_text("to fire", timeout=drive.limit(5000))
+        drive.hold(page, 500)
         shot("opening-fire")
         page.mouse.down()
-        drive.expect(page.locator("#kills")).to_have_text("1 KILL", timeout=15000)
+        drive.expect(page.locator("#kills")).to_have_text("1 KILL", timeout=drive.limit(15000))
         page.mouse.up()
-        page.wait_for_timeout(900)
+        drive.hold(page, 900)
         shot("opening-done")
     elif scene == "close":
         start(page, CLOSE, 0)
-        for i in range(1, 4):
-            drive.hold(page, 1500)
+        passed = 0.0
+        for i, moment in enumerate((RUNNER_NEAR, WALKERS_NEAR, BRUTE_NEAR), 1):
+            drive.hold(page, (moment - passed) * 1000)
+            passed = moment
             shot(f"close-{i}")
     elif scene == "aim":
         start(page, FIGHTS["dusk"][0], 0)
@@ -211,6 +223,18 @@ def photograph(page: Page, scene: str, out: Path) -> None:
             shot(f"{scene}-{i}")
 
 
+def photograph_staged(page: Page, scene: str, out: Path, only: str, counts: dict[str, object]) -> None:
+    sizes = [(1920, 1080), (1280, 720)] if scene in SMALL else [(1920, 1080)]
+    names = [name for name in page.evaluate("group => __stage.names(group)", scene) if re.search(only, name)]
+    for width, height in sizes:
+        page.set_viewport_size({"width": width, "height": height})
+        for name in names:
+            page.evaluate("([group, name]) => __stage.pose(group, name)", [scene, name])
+            label = name if width == 1920 else f"{name}-{height}p"
+            page.screenshot(path=out / f"{label}.jpg", quality=78)
+            counts[label] = page.evaluate("() => ({calls: __look.calls, triangles: Math.round(__look.tris)})")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("scenes", nargs="+", help=f"any of {', '.join(SCENES)}")
@@ -221,10 +245,13 @@ def main() -> int:
     parser.add_argument("--scale", type=float, default=1, help="device pixel ratio")
     parser.add_argument("--low", action="store_true", help="play with Effects set to Low")
     parser.add_argument("--chrome", metavar="URL", help="take pictures in a debugging Chrome that is already open")
+    parser.add_argument("--only", default="", metavar="REGEX", help="staged pictures whose names match")
     args = parser.parse_args()
     allowed = set(FIGHTS if args.time else SCENES)
     if unknown := set(args.scenes) - allowed:
         parser.error(f"choose from {sorted(allowed)}, not {sorted(unknown)}")
+    if set(args.scenes) & set(STAGED):
+        subprocess.run(["node", "pack.mjs", "--stage"], cwd=HERE.parent, check=True)
     args.out.mkdir(parents=True, exist_ok=True)
     width, height = map(int, args.size.split("x"))
     flags = ["--disable-background-timer-throttling", "--disable-renderer-backgrounding", *drive.GRAPHICS]
@@ -250,13 +277,14 @@ def main() -> int:
                     page = context.new_page()
                     page.set_default_timeout(drive.limit(20000))
                     page.add_init_script(drive.POINTER_LOCK + COUNTERS)
-                    if not drive.WINDOWS and not args.time:
+                    staged = scene in STAGED
+                    if not drive.WINDOWS and not args.time and not staged:
                         page.add_init_script(QUICK_CANVAS)
                     if args.low:
                         page.add_init_script("localStorage.setItem('deadair.fx', JSON.stringify('low'))")
                     page.on("pageerror", lambda e: errors.append(str(e)))
                     page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
-                    page.goto(args.file.resolve().as_uri(), wait_until="commit")
+                    page.goto((STAGE if staged else args.file).resolve().as_uri(), wait_until="commit")
                     page.wait_for_load_state()
                     drive.title(page)
                     report.setdefault("gpu", page.evaluate(GPU))
@@ -266,6 +294,8 @@ def main() -> int:
                         report[scene] = {"opening": summary(page, 4), "fight": summary(page, args.time)}
                         # Narrower than the window means the game lowered its resolution to keep up.
                         report[scene]["canvas_width"] = page.evaluate("() => document.querySelector('#view').width")
+                    elif staged:
+                        photograph_staged(page, scene, args.out, args.only, report.setdefault("drawn", {}))
                     else:
                         photograph(page, scene, args.out)
                     context.close()

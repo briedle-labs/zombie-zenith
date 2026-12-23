@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { inviteLink, invitedRoom } from './invite.js'
+import { inviteLink, invitedRoom, typedRoom } from './invite.js'
 
 test('an invite link carries the room code to a friend and back', () => {
   const link = inviteLink('https://dead-air-game.pages.dev/', 'K7QX')
@@ -20,4 +20,11 @@ test('a copy opened from a folder offers no link, and a room still opening has n
 
 test('anything other than a room code opens the ordinary title', () => {
   for (const hash of ['', '#', '#K7Q', '#K7QXX', '#K7-QX', '#0O1I', '#<b>x']) assert.equal(invitedRoom(hash), '', hash)
+})
+
+test('the code box takes a code, a link or a message with a link in it', () => {
+  for (const text of ['k7qx', ' K7-QX ', '#K7QX', 'https://dead-air-game.pages.dev/#K7QX', 'join me https://dead-air-game.pages.dev/#k7qx now']) {
+    assert.equal(typedRoom(text), 'K7QX', text)
+  }
+  assert.equal(typedRoom('https://dead-air-game.pages.dev/'), '')
 })

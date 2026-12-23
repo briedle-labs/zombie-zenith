@@ -541,7 +541,7 @@ zoneGroup.add(zoneDisc, zoneWall)
 zoneGroup.visible = false
 scene.add(zoneGroup)
 
-const CREAM = 0xe6dfd0, TEAL = 0x35d9bb, SLATE = 0x2b3340, EMBER = 0xff6a1c
+const CREAM = 0xbdb6a8, TEAL = 0x35d9bb, SLATE = 0x2b3340, EMBER = 0xff6a1c, LIVE = 0xff2a1a, ICE = 0x86b6ff
 
 function medkitGeo() {
   const shell = [], trim = [], glow = []
@@ -580,6 +580,65 @@ function overclockGeo() {
   return joinFinishes([{ parts: shell, rough: 0.45, metal: 0.45, glow: 0.12 }, { parts: trim, rough: 0.5, metal: 0.2, glow: 0.12 }, { parts: glow, rough: 0.4, glow: 1.3 }])
 }
 
+/** A flat eight-sided slab, standing in for a cylinder. */
+function pushDisc(list, r, h, color, x, y, z) {
+  const from = list.length
+  const rim = Array.from({ length: 8 }, (_, i) => (i + 0.5) * Math.PI / 4)
+  pushProfile(list, rim.map(a => [Math.cos(a) * r, Math.sin(a) * r]), h, Math.min(0.008, h * 0.25), color)
+  for (const part of list.slice(from)) part.matrix.premultiply(_m.makeRotationZ(Math.PI / 2)).premultiply(_m.makeTranslation(x, y, z))
+}
+
+function micGeo() {
+  const shell = [], trim = [], glow = []
+  pushDisc(shell, 0.16, 0.04, 0x39424f, 0, -0.26, 0)
+  pushDisc(shell, 0.028, 0.2, 0x8d98aa, 0, -0.15, 0)
+  // An old broadcast microphone: a slotted head that is round at both ends, held in a yoke, with its red light on.
+  pushBlock(trim, 0.34, 0.035, 0.05, 0.012, SLATE, 0, -0.055, 0)
+  for (const x of [-0.165, 0.165]) pushBlock(trim, 0.028, 0.2, 0.045, 0.01, SLATE, x, 0.035, 0)
+  for (const [i, r] of [0.085, 0.125, 0.14, 0.14, 0.14, 0.14, 0.125, 0.085].entries()) {
+    const y = -0.005 + i * 0.045
+    if (i === 3) pushDisc(glow, 0.148, 0.045, LIVE, 0, y, 0)
+    else pushDisc(shell, r, 0.03, 0x7c8694, 0, y, 0)
+    pushDisc(trim, r * 0.86, 0.046, 0x171b23, 0, y, 0)
+  }
+  return joinFinishes([{ parts: shell, rough: 0.35, metal: 0.6, glow: 0.14 }, { parts: trim, rough: 0.5, metal: 0.2, glow: 0.1 }, { parts: glow, rough: 0.4, glow: 0.9 }])
+}
+
+function coinsGeo() {
+  const coin = [], edge = []
+  for (const [x, z, n] of [[-0.12, 0.05, 6], [0.13, 0.08, 4], [0.03, -0.14, 8]]) {
+    for (let i = 0; i < n; i++) pushDisc(i % 2 ? edge : coin, i % 2 ? 0.112 : 0.122, 0.045, i % 2 ? 0xb8620c : 0xc98f22, x, -0.22 + i * 0.045, z)
+  }
+  return joinFinishes([{ parts: coin, rough: 0.35, metal: 0.5, glow: 0.35 }, { parts: edge, rough: 0.4, glow: 0.5 }])
+}
+
+function towerGeo() {
+  const steel = [], glow = []
+  pushBlock(steel, 0.44, 0.04, 0.44, 0.01, 0x39424f, 0, -0.27, 0)
+  for (const x of [-1, 1]) for (const z of [-1, 1]) pushBlock(steel, 0.032, 0.68, 0.032, 0.006, 0x7c8694, x * 0.1, 0.07, z * 0.1, z * -0.2, 0, x * 0.2)
+  for (const [y, w] of [[-0.12, 0.3], [0.05, 0.23], [0.22, 0.16]]) {
+    for (const side of [-1, 1]) {
+      pushBlock(steel, w, 0.024, 0.024, 0.005, 0x66707e, 0, y, side * w / 2)
+      pushBlock(steel, 0.024, 0.024, w, 0.005, 0x66707e, side * w / 2, y, 0)
+    }
+  }
+  pushBlock(steel, 0.024, 0.16, 0.024, 0.005, 0x7c8694, 0, 0.44, 0)
+  pushDisc(glow, 0.05, 0.08, ICE, 0, 0.54, 0)
+  for (const [y, r] of [[0.4, 0.13], [0.47, 0.09]]) pushDisc(glow, r, 0.018, ICE, 0, y, 0)
+  return joinFinishes([{ parts: steel, rough: 0.45, metal: 0.45, glow: 0.16 }, { parts: glow, rough: 0.4, glow: 1 }])
+}
+
+function crossGeo() {
+  const shell = [], glow = []
+  pushBlock(shell, 0.2, 0.6, 0.16, 0.03, 0x8f897e)
+  pushBlock(shell, 0.6, 0.2, 0.155, 0.03, 0x8f897e)
+  for (const side of [-1, 1]) {
+    pushBlock(glow, 0.12, 0.52, 0.02, 0.005, TEAL, 0, 0, side * 0.08)
+    pushBlock(glow, 0.52, 0.12, 0.02, 0.005, TEAL, 0, 0, side * 0.08)
+  }
+  return joinFinishes([{ parts: shell, rough: 0.55, glow: 0.05 }, { parts: glow, rough: 0.4, glow: 0.9 }])
+}
+
 const crateGeo = medkitGeo()
 const beaconTime = { value: 0 }
 /** A column of light that thins out overhead, and rings spreading over the ground. */
@@ -600,8 +659,9 @@ const beaconGeo = (() => {
   geo.setAttribute('aPart', new THREE.Float32BufferAttribute(parts, 2))
   return geo
 })()
-const beaconMaterial = hex => new THREE.ShaderMaterial({
-  uniforms: { uTime: beaconTime, uColor: { value: new THREE.Color(hex) } },
+/** `shine` makes the column brighter and carries it higher, for something worth crossing the yard for. */
+const beaconMaterial = (hex, shine = 1) => new THREE.ShaderMaterial({
+  uniforms: { uTime: beaconTime, uColor: { value: new THREE.Color(hex) }, uShine: { value: shine } },
   transparent: true,
   depthWrite: false,
   side: THREE.DoubleSide,
@@ -612,7 +672,7 @@ const beaconMaterial = hex => new THREE.ShaderMaterial({
       vec3 n = normalize(normalMatrix * vec3(position.x, 0.0, position.z) + vec3(1e-5));
       vEdge = abs(dot(n, normalize(-mv.xyz))); gl_Position = projectionMatrix * mv;
     }`,
-  fragmentShader: `varying vec2 vPart; varying float vEdge; uniform float uTime; uniform vec3 uColor;
+  fragmentShader: `varying vec2 vPart; varying float vEdge; uniform float uTime; uniform vec3 uColor; uniform float uShine;
     void main(){
       float v = clamp(vPart.y, 0.0, 1.0), a;
       if (vPart.x > 0.5) {
@@ -620,7 +680,8 @@ const beaconMaterial = hex => new THREE.ShaderMaterial({
         a = (1.0 - v) * (0.16 + 0.75 * smoothstep(0.8, 0.98, ring) * smoothstep(1.0, 0.98, ring));
       } else {
         float mote = smoothstep(0.90, 1.0, fract(v * 3.0 - uTime * 0.4));
-        a = pow(1.0 - v, 2.2) * vEdge * vEdge * (0.20 + 0.22 * mote);
+        // It starts above the thing it points at, or it would wash the colour and shape out of it.
+        a = pow(1.0 - v, 2.2 / uShine) * vEdge * vEdge * (0.20 + 0.22 * mote) * uShine * smoothstep(0.07, 0.24, v);
       }
       gl_FragColor = vec4(uColor, a);
       #include <colorspace_fragment>
@@ -629,18 +690,33 @@ const beaconMaterial = hex => new THREE.ShaderMaterial({
 const crateMat = finishMaterial(false)
 const CRATE_LOOK = {
   med: { geo: crateGeo, beacon: beaconMaterial(TEAL) },
-  oc: { geo: overclockGeo(), beacon: beaconMaterial(0xff8a2e) },
+  oc: { geo: overclockGeo(), beacon: beaconMaterial(0xff8a2e), column: beaconMaterial(0xff7a1e, 2.4) },
+  mic: { geo: micGeo(), column: beaconMaterial(0xff2a22, 2.4) },
+  prime: { geo: coinsGeo(), column: beaconMaterial(0xffd21e, 2.4) },
+  air: { geo: towerGeo(), column: beaconMaterial(0x5c9dff, 2.4) },
+  call: { geo: crossGeo(), column: beaconMaterial(TEAL, 2.4) },
+}
+/** Something to walk over, and the light that says where it is. `squad` is a drop, with a column that carries across the yard. */
+export function crateModel(kind, squad = false) {
+  const look = CRATE_LOOK[kind] || CRATE_LOOK.med
+  const root = new THREE.Group()
+  const box = new THREE.Mesh(look.geo, crateMat)
+  box.position.y = 0.45
+  box.castShadow = true
+  const beacon = new THREE.Mesh(beaconGeo, squad ? look.column : look.beacon)
+  // Tall enough to be seen over a crowd.
+  if (squad) {
+    beacon.scale.set(1.5, 1.8, 1.5)
+    box.scale.setScalar(1.3)
+  }
+  root.add(box, beacon)
+  return { root, box }
 }
 export const crateViews = new Map()
 export function crateView(c) {
   let v = crateViews.get(c.id)
   if (v) return v
-  const look = CRATE_LOOK[c.kind] || CRATE_LOOK.med
-  const root = new THREE.Group()
-  const box = new THREE.Mesh(look.geo, crateMat)
-  box.position.y = 0.45
-  box.castShadow = true
-  root.add(box, new THREE.Mesh(beaconGeo, look.beacon))
+  const { root, box } = crateModel(c.kind)
   root.position.set(c.x, 0, c.z)
   scene.add(root)
   v = { root, box }

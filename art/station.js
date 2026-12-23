@@ -1094,8 +1094,9 @@ function buildSigns(scene, paint) {
     matrix: composeMat(x, y, z, 0, ry, 0),
   });
   [
-    ['RELAY STATION 07', 'DEAD AIR — ELEV 2,840M', 'station', -4.6, 2.35, -18.42, 3.1, 1.35, 0],
-    ['HIGH VOLTAGE', 'RF TOWER — KEEP CLEAR', 'hazard', 5.9, 1.72, -18.42, 2.0, 0.98, 0],
+    ['RELAY STATION 07', 'ZENITH RIDGE — ELEV 2,840M', 'station', -4.6, 2.35, -18.42, 3.1, 1.35, 0],
+    // Bolted to the near leg of the tower, which stands in front of the fence here.
+    ['HIGH VOLTAGE', 'RF TOWER — KEEP CLEAR', 'hazard', 5.1, 1.85, -17.97, 2.0, 0.98, 0],
     ['RESTRICTED', 'EVAC SECTOR B', 'red', 18.42, 1.75, -3.2, 1.9, 0.92, -QUARTER],
     ['WARNING', 'NO SIGNAL BEYOND FENCE', 'hazard', -18.42, 1.75, -2.6, 1.95, 0.92, QUARTER],
   ].forEach(([title, sub, theme, x, y, z, w, h, ry], i) => {

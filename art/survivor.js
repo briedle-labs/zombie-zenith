@@ -210,7 +210,17 @@ let _cache = null;
 function squadCache() {
   if (_cache) return _cache;
   const glow = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false });
-  const flash = new THREE.MeshBasicMaterial({ color: 0xffd36e, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false });
+  // Brightest where a flame faces you and nothing at its edges, so it reads as gas and not as petals.
+  const flash = new THREE.ShaderMaterial({
+    transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+    vertexShader: 'varying vec3 vN; varying vec3 vP; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vP = mv.xyz; gl_Position = projectionMatrix * mv; }',
+    fragmentShader: `varying vec3 vN; varying vec3 vP;
+      void main(){
+        float core = abs(dot(normalize(vN), normalize(vP)));
+        gl_FragColor = vec4(mix(vec3(1.0, 0.42, 0.10), vec3(1.0, 0.90, 0.66), core * core), core * core * 0.9);
+        #include <colorspace_fragment>
+      }`,
+  });
   const lit = (r, color) => { const parts = []; pushSphere(parts, r, 8, 6, color); return mergeAndDisposeParts(parts); };
   const burst = [];
   pushSculptedSphere(burst, 0.14, 0.032, 0.032, 8, 6, 0xffe48a, 0, 0, 0, null, null);
@@ -218,7 +228,7 @@ function squadCache() {
   pushSculptedSphere(burst, 0.042, 0.042, 0.18, 8, 6, 0xffaa42, 0, 0, 0.06, null, null);
   _cache = {
     glow, flash,
-    beacon: lit(0.03, 0xffffff),
+    beacon: lit(0.02, 0xffffff),
     lamp: lit(0.019, 0xffe6a0),
     burst: mergeAndDisposeParts(burst),
     bodies: SQUAD.map(kit => {
@@ -235,7 +245,7 @@ function squadCache() {
   return _cache;
 }
 
-const BEACON_AT = new THREE.Vector3(0.1, 1.4, -0.305);
+const BEACON_AT = new THREE.Vector3(0.05, 1.3, -0.285);
 const LAMP_AT = new THREE.Vector3(0, REST[J.head].y + 0.14, REST[J.head].z + 0.148);
 const MUZZLE_AT = new THREE.Vector3(REST[GUN].x, REST[GUN].y + 0.01, REST[GUN].z + 0.64);
 

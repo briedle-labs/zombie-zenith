@@ -1,8 +1,8 @@
 import {
-  ARENA, NO_UP, P_RADIUS, REVIVE_REACH, TYPES, UPGRADES, ZONE_R,
+  ARENA, LEAPER, NO_UP, P_RADIUS, REVIVE_REACH, TYPES, UPGRADES, WEAPONS, ZONE_R,
   clamp, createRng, gunStats, price, riseOffset, wrap,
 } from '../rules.js'
-import { circleFree, rayBoxes, segmentClear } from '../arena.js'
+import { circleFree, createFlow, rayBoxes, segmentClear } from '../arena.js'
 
 const DT_DEFAULT = 1 / 60
 const DEG = Math.PI / 180
@@ -20,11 +20,11 @@ export const PROFILES = Object.freeze({
   sharp: Object.freeze({ reactionMs: 95, aimError: 1.0, movement: 'kite' }),
   idle: Object.freeze({ reactionMs: 0, aimError: 0, movement: 'idle' }),
   rookie: Object.freeze({
-    reactionMs: 600, aimError: 9, movement: 'hold', fov: 90, panic: 2, spray: true, reload: 'empty', buys: [1, 0, 3, 2],
+    reactionMs: 600, aimError: 9, movement: 'hold', fov: 90, panic: 2, spray: true, reload: 'empty', buys: [1, 0, 3, 2], gun: 1,
   }),
-  cautious: Object.freeze({ reactionMs: 280, aimError: 3.2, movement: 'kite', fov: 100, spacing: 1.35, healAt: 85, buys: [5, 3, 1, 0] }),
-  marksman: Object.freeze({ reactionMs: 190, aimError: 1.5, movement: 'kite', fov: 100, spacing: 0.75, headRange: 24, buys: [0, 4, 0, 2] }),
-  medic: Object.freeze({ reactionMs: 260, aimError: 3, movement: 'kite', fov: 100, rescue: 'always', buys: [5, 2, 1, 0] }),
+  cautious: Object.freeze({ reactionMs: 280, aimError: 3.2, movement: 'kite', fov: 100, spacing: 1.35, healAt: 85, buys: [5, 3, 1, 0], gun: 2 }),
+  marksman: Object.freeze({ reactionMs: 190, aimError: 1.5, movement: 'kite', fov: 100, spacing: 0.75, headRange: 24, buys: [0, 4, 0, 2], gun: 2 }),
+  medic: Object.freeze({ reactionMs: 260, aimError: 3, movement: 'kite', fov: 100, rescue: 'always', buys: [5, 2, 1, 0], gun: 1 }),
 })
 
 export const CREWS = Object.freeze({ mixed: Object.freeze(['marksman', 'medic', 'cautious', 'rookie']) })
@@ -54,7 +54,7 @@ function resolveProfile(profile) {
   if (movement !== 'hold' && movement !== 'kite' && movement !== 'idle') {
     throw new Error(`Agent movement must be 'hold', 'kite' or 'idle', got ${String(movement)}`)
   }
-  const { fov = 360, panic = 1, spacing = 1, healAt = 65, rescue = 'safe', reload = 'early', spray = false, buys = [], shop = 'break' } = raw
+  const { fov = 360, panic = 1, spacing = 1, healAt = 65, rescue = 'safe', reload = 'early', spray = false, buys = [], shop = 'break', gun = 0 } = raw
   for (const [name, value, min, max] of [['fov', fov, 30, 360], ['panic', panic, 1, 5], ['spacing', spacing, 0.25, 3], ['healAt', healAt, 0, 100]]) {
     if (!Number.isFinite(value) || value < min || value > max) throw new Error(`Agent ${name} must be from ${min} to ${max}`)
   }
@@ -62,9 +62,10 @@ function resolveProfile(profile) {
     if (!choices.includes(value)) throw new Error(`Agent ${name} must be ${choices.join(' or ')}`)
   }
   if (!Array.isArray(buys) || buys.some(i => !Number.isInteger(i) || !UPGRADES[i])) throw new Error('Agent buys must list armory indexes from 0 to 5')
+  if (gun !== 0 && !WEAPONS[gun]) throw new Error('Agent gun must be 0, or the second gun it wants from the lockers')
   const skill = clamp(1 - aimError / 6.5, 0, 1)
   return {
-    sight: (fov * DEG) / 2, panic, spacing, healAt, buys, shop,
+    sight: (fov * DEG) / 2, panic, spacing, healAt, buys, shop, gun,
     always: rescue === 'always', topUp: reload === 'early',
     idle: movement === 'idle',
     kite: movement === 'kite',
@@ -213,6 +214,7 @@ function pickTarget(mem, me, visible, allies, cfg, now) {
     let score = 10 / d
     if (z.type === 'runner') score *= d < 8 ? 1.7 : 1.35
     else if (z.type === 'brute') score *= d < 8 ? 1.45 : 0.9
+    if (z.st === 'coil') score *= 3
     if (z.st === 'rise') score *= 0.65
     else if (z.st === 'atk' && d < 4) score *= 1.35
     const yawTo = Math.atan2(-(pt.x - me.x), -(pt.z - me.z))
@@ -253,7 +255,7 @@ function isDesignatedRescuer(me, downed, allies) {
   return true
 }
 
-function pickObjective(me, allies, crates, zone, enemies, phase, cfg, mem, now) {
+function pickObjective(me, allies, crates, errands, zone, enemies, phase, cfg, mem, now) {
   if (me.state === 'down') {
     let best = null
     let bd = Infinity
@@ -280,6 +282,15 @@ function pickObjective(me, allies, crates, zone, enemies, phase, cfg, mem, now) 
   }
   if (rescue) {
     return { kind: 'revive', x: rescue.x, z: rescue.z, stop: REVIVE_REACH - 0.55, ally: rescue, dist: rescueD }
+  }
+
+  let errand = null
+  for (const e of errands) {
+    if ((phase === 'break' || e.want >= 1) && e.want > (errand?.want ?? 0)) errand = e
+  }
+  if (errand) {
+    mem.strayed = true
+    return { kind: 'crate', x: errand.x, z: errand.z, stop: 0.35, hold: errand.hold, route: errand.hold }
   }
 
   let bestCrate = null
@@ -321,6 +332,10 @@ function pickObjective(me, allies, crates, zone, enemies, phase, cfg, mem, now) 
   if (!cfg.kite) {
     if (enemies.length && now - mem.lastVisibleAt > 1.8) {
       return { kind: 'seek', x: 0, z: 0, stop: 2.2 }
+    }
+    if (mem.strayed && phase === 'break') {
+      if (Math.hypot(mem.anchorX - me.x, mem.anchorZ - me.z) > 2.6) return { kind: 'crate', x: mem.anchorX, z: mem.anchorZ, stop: 2.6, route: true }
+      mem.strayed = false
     }
     return { kind: 'hold', x: mem.anchorX, z: mem.anchorZ, stop: 2.6 }
   }
@@ -388,7 +403,7 @@ function nearbyThreats(me, enemies, cfg) {
       ? (z.type === 'runner' ? 10.5 : z.type === 'brute' ? 8.5 : 7.2)
       : (z.type === 'runner' ? 3.8 : z.type === 'brute' ? 3.6 : 3.2))
     if (d >= radius || d < 1e-3) continue
-    const danger = z.type === 'runner' ? 6 : z.type === 'brute' ? 4.8 : 3.6
+    const danger = (z.type === 'runner' ? 6 : z.type === 'brute' ? 4.8 : 3.6) * (z.st === 'coil' ? 3 : 1)
     threats.push({ ex, ez, d, weight: ((radius - d) / radius) * danger * scale })
   }
   return threats
@@ -403,6 +418,33 @@ function nearbyAllies(me, allies) {
     if (d < 2.6 && d > 1e-3) friends.push({ ax, az, d })
   }
   return friends
+}
+
+/** Cut back the way you came, once you have had time to hear the shriek. */
+function dodge(me, enemies, cfg, mem) {
+  for (const z of enemies) {
+    const since = z.st === 'coil' ? z.t - LEAPER.lock : z.st === 'leap' ? z.t + LEAPER.coil - LEAPER.lock : -1
+    if (since < cfg.reaction) continue
+    const ex = me.x - z.x, ez = me.z - z.z
+    if (Math.hypot(ex, ez) > LEAPER.far || Math.abs(wrap(Math.atan2(ex, ez) - z.yaw)) > 0.6) continue
+    // It decided from where I was going at the shriek, so keep to one answer until it lands.
+    if (mem.dodging?.id !== z.id) {
+      const pace = Math.hypot(mem.moveX, mem.moveZ)
+      const [mx, mz] = pace > 0.4 ? [-mem.moveX / pace, -mem.moveZ / pace] : [Math.cos(z.yaw), -Math.sin(z.yaw)]
+      mem.dodging = { id: z.id, mx, mz }
+    }
+    return { mx: mem.dodging.mx, mz: mem.dodging.mz, revive: false, sprint: false }
+  }
+  mem.dodging = null
+  return null
+}
+
+const flow = createFlow()
+/** Which way to go when cover stands between here and there. Heading straight for it can end against a sandbag. */
+function around(me, goal) {
+  const way = { x: 0, z: 0 }
+  flow.buildFlow([goal])
+  return flow.flowDir(me.x, me.z, way) ? [way.x, way.z] : null
 }
 
 function chooseMove(me, enemies, allies, obj, cfg, mem, now, nearest) {
@@ -420,6 +462,9 @@ function chooseMove(me, enemies, allies, obj, cfg, mem, now, nearest) {
     if (distObj <= obj.stop) return { mx: 0, mz: 0, revive: false, sprint: false }
     return { mx: dxObj / distObj, mz: dzObj / distObj, revive: false, sprint: false }
   }
+
+  const cut = dodge(me, enemies, cfg, mem)
+  if (cut) return cut
 
   if (!cfg.kite) {
     if (nearest < 2.2) mem.holdBack = true
@@ -465,8 +510,9 @@ function chooseMove(me, enemies, allies, obj, cfg, mem, now, nearest) {
   }
   const hasGoal = obj.kind !== 'kite' && distObj > obj.stop
   const goalClear = hasGoal && segmentClear(me.x, me.z, obj.x, obj.z, P_RADIUS + 0.18)
-  const gx = hasGoal ? dxObj / distObj : 0
-  const gz = hasGoal ? dzObj / distObj : 0
+  let gx = hasGoal ? dxObj / distObj : 0
+  let gz = hasGoal ? dzObj / distObj : 0
+  if (hasGoal && obj.route && !goalClear) [gx, gz] = around(me, obj) ?? [gx, gz]
 
   const candidates = hasGoal ? [[gx, gz], ...DIRS] : DIRS
   let bestX = 0
@@ -578,17 +624,55 @@ function aimDir(yaw, pitch) {
   return { x: -Math.sin(yaw) * cp, y: Math.sin(pitch), z: -Math.cos(yaw) * cp }
 }
 
-function nextBuy(mem, cfg, me, phase) {
+/** Stand still and hold E once the bot is where its errand wants it. */
+function runErrand(controls, obj, me) {
+  if (obj.hold && Math.hypot(obj.x - me.x, obj.z - me.z) < 0.9) Object.assign(controls, { forward: 0, strafe: 0, sprint: false, revive: true })
+}
+
+/**
+ * Bring up the second gun when it suits the crowd, and put it away once it hasn't for a while.
+ * Returns whether to swap, and the gun in hand as the rest of the bot reads it, with its magazine on the carbine's scale.
+ */
+function chooseGun(view, enemies, mem, now) {
+  const { me } = view, { gun, held } = me
+  if (!gun) return { me, swap: false }
+  const near = []
+  for (const z of enemies) {
+    if (z.st !== 'rise' || z.t > 0.5) near.push({ brute: z.type === 'brute', d: Math.hypot(z.x - me.x, z.z - me.z), a: Math.atan2(z.x - me.x, z.z - me.z) })
+  }
+  const G = WEAPONS[gun], within = d => near.filter(n => n.d < d).length
+  let want = false
+  if (G.shells) want = within(6) >= (held ? 1 : 2) && !(held && me.mag <= 0)
+  else {
+    const lane = near.filter(n => n.d > 4).map(n => n.a).sort((a, b) => a - b)
+    want = !within(7) && (near.some(n => n.brute) || lane.some((a, i) => lane[i + 2] - a < 0.09))
+  }
+  if (held ? me.mag + me.reserve <= 0 : me.spare + me.reserve <= 0) want = false
+  // A slow rifle in a crowd is what ends a run, so it goes away at once and stays away for a while.
+  const settled = G.shells === want ? 0.6 : 3
+  const swap = me.state === 'up' && want !== !!held && now - mem.swapAt > settled
+  if (swap) mem.swapAt = now
+  if (!held) return { me, swap }
+  const share = me.reserve > 0 ? me.mag / gunStats(me.up, gun).mag : 1
+  // Firing stops a shell reload, so with something close there is no reason to wait for it.
+  return { swap, me: { ...me, reload: G.shells && me.mag > 0 && within(7) ? 0 : me.reload, mag: me.mag > 0 ? Math.max(1, Math.round(share * gunStats(me.up).mag)) : 0 } }
+}
+
+function nextBuy(mem, cfg, me, phase, obj) {
   if (!cfg.buys.length || (cfg.shop === 'break' && phase !== 'break')) return null
-  while (mem.bought < cfg.buys.length && price(me, cfg.buys[mem.bought]) === Infinity) mem.bought++
-  let item = cfg.buys[mem.bought]
+  // The cash is for whatever is at the end of this walk.
+  if (obj.hold) return null
+  while (mem.buys.length && price(me, mem.buys[0]) === Infinity) mem.buys.shift()
+  const sensible = i => price(me, i) < Infinity && !(UPGRADES[i].charge && price(me, i) > me.cash / 2)
+  let item = mem.buys.find(sensible)
   if (item === undefined) {
-    const open = UPGRADES.map((_, i) => i).filter(i => price(me, i) < Infinity)
+    const open = UPGRADES.map((_, i) => i).filter(sensible)
     if (!open.length) return null
     item = open.reduce((a, b) => (price(me, b) < price(me, a) ? b : a))
   }
   if (me.cash < price(me, item)) return null
-  mem.bought++
+  const next = mem.buys.indexOf(item)
+  if (next >= 0) mem.buys.splice(next, 1)
   return item
 }
 
@@ -626,11 +710,13 @@ export function makeAgent(profile, seed = 0, slot = 0) {
     anchorZ: null,
     lookYaw: null,
     noticedAt: new Map(),
-    bought: 0,
+    buys: [...cfg.buys],
+    strayed: false,
+    swapAt: -9,
   }
 
   return function act(view) {
-    const me = view.me
+    let { me } = view
     if (cfg.idle || !me || me.state === 'dead' || view.phase === 'over' || view.phase === 'lobby') {
       return me ? idleInput(me) : {
         forward: 0, strafe: 0, yaw: 0, pitch: 0,
@@ -649,6 +735,8 @@ export function makeAgent(profile, seed = 0, slot = 0) {
     }
 
     const enemies = awareOf(mem, me, view.enemies || [], cfg, now)
+    const hands = chooseGun(view, enemies, mem, now)
+    me = hands.me
     const allies = view.allies || []
     const crates = view.crates || []
     const up = me.up || NO_UP
@@ -657,7 +745,7 @@ export function makeAgent(profile, seed = 0, slot = 0) {
 
     const { visible, nearest, runnerDist } = updateSight(mem, eye, enemies, cfg, now)
     const target = pickTarget(mem, me, visible, allies, cfg, now)
-    const obj = pickObjective(me, allies, crates, view.zone || null, enemies, view.phase, cfg, mem, now)
+    const obj = pickObjective(me, allies, crates, (view.errands || []).filter(e => !e.gun || e.gun === cfg.gun), view.zone || null, enemies, view.phase, cfg, mem, now)
     const move = chooseMove(me, enemies, allies, obj, cfg, mem, now, nearest)
 
     const blend = 1 - Math.exp(-9 * dt)
@@ -788,7 +876,9 @@ export function makeAgent(profile, seed = 0, slot = 0) {
       reload: wantReload,
       revive: reviving,
     }
-    const buy = nextBuy(mem, cfg, me, view.phase)
+    if (hands.swap) controls.swap = true
+    runErrand(controls, obj, me)
+    const buy = nextBuy(mem, cfg, me, view.phase, obj)
     if (buy !== null) controls.buy = buy
     return controls
   }

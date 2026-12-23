@@ -2,19 +2,30 @@ import * as THREE from 'three'
 import { buildWorld } from './art/world.js'
 import { makeSurvivor } from './art/survivor.js'
 import {
-  clamp, damp, wrap, angleDamp, r2, ARENA, EYE, WALK, BASE_DMG, HEAD_MULT,
-  REVIVE_REACH, BLEED, ZONE_R, OVERCLOCK, SLOTS, TYPES, UPGRADES, NO_UP, price, upgradeInfo, gunStats, gunName,
+  clamp, damp, wrap, angleDamp, r2, ARENA, EYE, WALK, WEAPONS,
+  REVIVE_REACH, BLEED, ZONE_R, OVERCLOCK, SLOTS, TYPES, UPGRADES, NO_UP, price, upgradeInfo, gunStats, gunLine, joinCash,
 } from './rules.js'
 import { circleFree } from './arena.js'
 import { SHELTER, createCombat, departed, newPlayer, newWorld } from './combat.js'
 import { createCoach } from './coach.js'
-import { createBody, nearestSpot, refit, stepBody, strides, syncBody, viewPose } from './operator.js'
-import { addSounds, initAudio, prepareAudio, sfxPlay as sfx, setVolume, setAmbience, setUplink } from './sound.js'
+import { place } from './ears.js'
+import { Hearing } from './hearing.js'
+import { arm, claimedHits, createBody, nearestSpot, refit, stepBody, strides, syncBody, viewPose } from './operator.js'
+import * as sound from './sound.js'
+import { addSounds, initAudio, prepareAudio, sfxPlay as sfx, setVolume, setMusic, setPaused, setAmbience, setUplink } from './sound.js'
 import { PROTOCOL, cleanName, pack, randomName, unpack } from './wire.js'
+import { versionNotice } from './joining.js'
+import { lockersLit } from './parts/lockers.js'
 import { PICKUPS } from './parts/supplies.js'
 import { mountControls } from './screen/controls.js'
+import { isPack } from './parts/tide.js'
 import * as SCREENS from './screen/index.js'
-import { inviteLink, invitedRoom } from './invite.js'
+import { closeCard, showCard, updateCard } from './screen/results.js'
+import { TOO_CLOSE, ghostOpacity, labelShows, tipFits } from './screen/clear.js'
+import { nextMode, votes } from './parts/again.js'
+import { advice } from './debrief.js'
+import { inviteLink, invitedRoom, typedRoom } from './invite.js'
+import { claimSeat } from './seat.js'
 import { Career, RoomBoard, friendCard, progress } from './career.js'
 import { mountFriendsBoard } from './career-ui.js'
 import { PRESETS, decodeSetup, encodeSetup, nextSetup } from './lab.js'
@@ -26,7 +37,7 @@ import { start as startSimulation } from './lab/runner.js'
 import { scorecard, TICK } from './lab/result.js'
 import { camera, canvas, rand, renderer, scene } from './view/stage.js'
 import { buildComposer, composer, grade } from './view/post.js'
-import { ADS_FOV, fireFlash, flash, gunRig, muzzle, muzzleLight, poseGun, torch, updateFlash } from './view/gun.js'
+import { fireFlash, flash, gunRig, muzzle, muzzleLight, poseGun, torch, updateFlash } from './view/gun.js'
 import {
   bloodBurst, crateView, crateViews, impactBurst, particle, puffs, splat, tracer, updateCrates, updateFx, updateZone, zoneGroup,
 } from './view/fx.js'
@@ -35,24 +46,26 @@ import { acquireZView, headKills, hitZombie, releaseZView, updateHorde, zViews }
 const $ = id => document.getElementById(id)
 const pick = arr => arr[(Math.random() * arr.length) | 0]
 const r3 = v => Math.round(v * 1000) / 1000
-const cleanCode = s => s.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4)
 const pad2 = n => String(n).padStart(2, '0')
 const bestKey = (mode, online) => 'best.' + mode + (online ? '.room' : '.solo')
 const fmtTime = s => `${Math.floor(s / 60)}:${pad2(Math.floor(s % 60))}`
-const store = {
+const keep = area => ({
   get(k, d) {
     try {
-      const v = localStorage.getItem('deadair.' + k)
+      const v = area().getItem('deadair.' + k)
       return v === null ? d : JSON.parse(v)
     } catch { return d }
   },
   set(k, v) {
     try {
-      localStorage.setItem('deadair.' + k, JSON.stringify(v))
+      area().setItem('deadair.' + k, JSON.stringify(v))
       return true
     } catch { return false }
   },
-}
+})
+const store = keep(() => localStorage)
+/** Survives a refresh and belongs to this tab alone. */
+const tab = keep(() => sessionStorage)
 
 const SLOT_COLORS = [0xff6a3d, 0x74e3cf, 0xffc857, 0xb79cff]
 const SLOT_CSS = SLOT_COLORS.map(c => '#' + c.toString(16).padStart(6, '0'))
@@ -67,6 +80,7 @@ const settings = {
   sens: clamp(+store.get('sens', 1) || 1, 0.4, 3),
   invertY: store.get('invertY', document.documentElement.hasAttribute('data-invert-y')) === true,
   vol: clamp(+store.get('vol', 0.8), 0, 1),
+  music: clamp(+store.get('music', 0.7), 0, 1),
   mode: MODES[store.get('mode', 'survival')] ? store.get('mode', 'survival') : 'survival',
   fx: store.get('fx', 'high') === 'low' ? 'low' : 'high',
   name: cleanName(store.get('name', randomName() + '-' + (1 + ((Math.random() * 9) | 0)))),
@@ -74,6 +88,7 @@ const settings = {
 
 const previousBests = Object.keys(MODES).flatMap(mode => [false, true].map(online => store.get(bestKey(mode, online), 0)))
 const career = new Career(store.get('career', null), Math.max(0, ...previousBests.filter(Number.isSafeInteger)))
+career.resume(tab.get('runs', null))
 let sharing = false
 // Claim one ID before another tab can start a separate career for this file.
 let careerSaved = store.set('career', career.save())
@@ -101,17 +116,18 @@ function emit(ev) {
   if (role === 'host' && host) host.broadcast({ t: 'ev', e: ev })
 }
 
-function beginRun() {
+function beginRun(countdown) {
   ghosts.clear()
   const players = W.players
-  W = newWorld(W.mode, W.lab)
+  const again = [...W.again ?? []]
+  W = newWorld(W.lab ? W.mode : nextMode(W), W.lab)
   W.run = crypto.randomUUID()
   W.players = players
   combat = createCombat(W, { emit, ghosts })
-  const spawns = combat.begin()
+  const spawns = combat.begin(countdown)
   if (!W.lab) for (const p of W.players.values()) if (p.id !== me.id) p.away = SHELTER
   if (role === 'host' && !W.lab) W.board = new RoomBoard(W)
-  const restart = { k: 'restart', spawns, run: W.run }
+  const restart = { k: 'restart', spawns, run: W.run, mode: W.mode, again }
   if (!W.lab) return emit(restart)
   if (role === 'host') stage(W)
   handleEvent(restart)
@@ -243,7 +259,8 @@ const survivorArt = SLOT_COLORS.map((hex, slot) => {
     }
     if (o.name !== 'contactShadow') parts.push([o, o.material])
   })
-  const outline = new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.17, depthWrite: false })
+  // Writing depth keeps an arm in front of a chest from glowing twice as bright.
+  const outline = new THREE.MeshBasicMaterial({ color: new THREE.Color(hex).multiplyScalar(0.6), transparent: true, opacity: 0.15 })
   return { art, parts, outline }
 })
 
@@ -352,18 +369,24 @@ function withNet(open) {
 }
 let roomCode = ''
 let joinCode = ''
+let joinedAt = 0
+/** What the host's lobby says when nothing is happening. */
+let hostHint = ''
 let retries = 0
 let retryTimer = 0
+/** The host went home while this guest read the results. */
+let roomClosed = false
 let leaving = false
 let snapT = 0
 let stT = 0
-const token = Math.random().toString(36).slice(2, 10)
+const seat = claimSeat({ storage: () => sessionStorage, locks: navigator.locks })
 const conn2pid = new Map()
 const ghosts = new Map()
 let nextPid = 2
 
 function saveCareer() {
   const wasSaved = careerSaved
+  tab.set('runs', career.counted())
   careerSaved = store.set('career', career.save())
   if (careerSaved !== wasSaved) showSharing()
   if ($('friendsDialog').open) friends.refresh()
@@ -437,6 +460,7 @@ function teardownNet(quit = false) {
     publishFriends()
   }
   leaving = true
+  roomClosed = false
   clearTimeout(retryTimer)
   if (host) host.close()
   if (client) client.close(quit)
@@ -471,10 +495,12 @@ function startHost(lab = null) {
       showInviteLink()
       $('btnStart').disabled = false
       setText($('btnStart'), 'Start')
-      setText($('lobbyMsg'), W.lab ? 'Share this room code. Your squad can retry without rejoining.' : `${inviteLink(location.href, code) ? 'Send your friends the link' : 'Share the code to invite friends'}. Kill cash is split evenly. Spend your share on your own gear.`)
+      hostHint = W.lab ? 'Share this room code. Your squad can retry without rejoining.' : `${inviteLink(location.href, code) ? 'Send your friends the link' : 'Share the code to invite friends'}. Kill cash is split evenly. Spend your share on your own gear.`
+      setText($('lobbyMsg'), hostHint)
     },
     onMessage: onHostMessage,
     onLeave: onHostLeave,
+    onNotice(text) { if (screen === 'lobby') setText($('lobbyMsg'), text || hostHint) },
     onError(text) {
       host?.close()
       host = null
@@ -491,16 +517,23 @@ function onHostMessage(cid, m) {
   if (!W) return
   if (m.t === 'hello') {
     if (conn2pid.has(cid)) return
-    if (m.v !== PROTOCOL) return host.decline(cid)
+    if (m.v !== PROTOCOL) return host.decline(cid, { t: 'bye', reason: 'version', v: PROTOCOL, host: myRec().name })
     const tok = String(m.token || '').slice(0, 16)
     let spawn = null
     let p = [...W.players.values()].find(q => tok && q.token === tok)
     if (p) {
-      for (const [c, id] of conn2pid) if (id === p.id) conn2pid.delete(c)
+      for (const [c, id] of conn2pid) {
+        if (id !== p.id) continue
+        conn2pid.delete(c)
+        host.decline(c, { t: 'bye', reason: 'moved' })
+      }
+      p.name = cleanName(m.name)
     } else {
+      if (W.players.size >= SLOTS.length) return host.decline(cid, { t: 'full' })
       const ghost = ghosts.get(tok)
       ghosts.delete(tok)
       p = ghost?.player
+      if (p) p.name = cleanName(m.name)
       if (ghost?.redeploy && W.phase !== 'over') spawn = combat.respawn(p)
       if (p && [...W.players.values()].some(q => q.slot === p.slot)) p.slot = freeSlot()
       if (!p) {
@@ -509,7 +542,7 @@ function onHostMessage(cid, m) {
         ;[p.x, p.z] = W.phase === 'lobby' || W.phase === 'staging' ? SLOTS[p.slot % SLOTS.length] : combat.spawnNear(null)
         if (W.phase !== 'lobby' && W.phase !== 'over') {
           p.hp = 100
-          p.cash = W.lab ? W.lab.cash : 150 * Math.max(0, W.wave - 1)
+          p.cash = W.lab ? W.lab.cash : joinCash(W.wave)
           if (W.lab) p.up = W.lab.up.slice()
         }
       }
@@ -525,7 +558,7 @@ function onHostMessage(cid, m) {
     p.ready = false
     if (!W.lab && W.phase !== 'lobby') p.away = SHELTER
     p.card = null
-    host.send(cid, { t: 'welcome', lab: W.lab, id: p.id, mode: W.mode, x: p.x, z: p.z, code: roomCode })
+    host.send(cid, { t: 'welcome', v: PROTOCOL, host: myRec().name, lab: W.lab, id: p.id, mode: W.mode, x: p.x, z: p.z, up: p.up, gun: p.gun, code: roomCode })
     host.send(cid, pack(W))
     if (spawn) host.send(cid, { t: 'ev', e: { k: 'respawn', spawns: { [p.id]: spawn } } })
     return
@@ -557,6 +590,7 @@ function onHostMessage(cid, m) {
     p.firing = !!m.f
     p.reviving = Number.isInteger(m.r) ? m.r : 0
     p.using = String(m.u || '')
+    p.held = m.g === p.gun ? p.gun : 0
   } else if (m.t === 'buy') {
     combat.buyUpgrade(p, m.u | 0)
   } else if (m.t === 'act') {
@@ -569,12 +603,12 @@ function onHostMessage(cid, m) {
     const o = Array.isArray(m.o) && m.o.length === 3 && m.o.every(Number.isFinite) ? m.o : null
     const e = Array.isArray(m.e) && m.e.length === 3 && m.e.every(Number.isFinite) ? m.e : null
     if (o && e) {
-      host.broadcast({ t: 'fx', p: p.id, o, e, b: m.b ? 1 : 0 }, cid)
-      remoteShot(p.id, o, e, m.b)
+      const g = m.g === p.gun ? p.gun : 0
+      host.broadcast({ t: 'fx', p: p.id, o, e, b: m.b ? 1 : 0, g }, cid)
+      remoteShot(p.id, o, e, m.b, g)
     }
     if (Array.isArray(m.h) && W.phase !== 'over') {
-      const cap = BASE_DMG * HEAD_MULT * gunStats(p.up).dmg * 1.25 + 1
-      for (const h of m.h.slice(0, 4)) if (Array.isArray(h)) combat.damageZombie(h[0] | 0, clamp(+h[1] || 0, 0, cap), !!h[2], p.id)
+      for (const h of claimedHits(p, m.g, m.h)) combat.damageZombie(h.id, h.dmg, h.head, p.id, h.stun)
     }
   }
 }
@@ -598,6 +632,7 @@ function startJoin(code) {
   teardownNet()
   role = 'client'
   joinCode = code
+  joinedAt = performance.now()
   retries = 0
   W = null
   setScreen('lobby')
@@ -609,8 +644,11 @@ function startJoin(code) {
 
 function connectClient() {
   withNet(() => (client = net.joinRoom(joinCode, {
-    onOpen() {
-      client.send({ t: 'hello', v: PROTOCOL, name: settings.name, token, sharing })
+    name: settings.name,
+    onStatus(text) { if (!W) setText($('lobbyMsg'), text) },
+    async onOpen() {
+      const here = client
+      here.send({ t: 'hello', v: PROTOCOL, name: settings.name, token: await seat, sharing })
     },
     onMessage: onClientMessage,
     onClose: onClientClose,
@@ -620,6 +658,11 @@ function connectClient() {
 function onClientMessage(m) {
   if (!W && m.t !== 'welcome') return
   if (m.t === 'welcome') {
+    const notice = versionNotice(PROTOCOL, m.v, m.host && cleanName(m.host))
+    if (notice) {
+      client.close(true)
+      return onClientClose(notice, 'final')
+    }
     retries = 0
     $('lost').hidden = true
     lostOpen = false
@@ -628,26 +671,47 @@ function onClientMessage(m) {
     me.id = m.id
     if (!W) W = newWorld(m.mode, m.lab)
     sentCard = false
-    if (fresh && !W.lab) resetLocal(m.x, m.z)
+    if (fresh && !W.lab) {
+      resetLocal(m.x, m.z)
+      // A refreshed page starts bare, and the host remembers what this player bought.
+      if (Array.isArray(m.up)) refit(me, m.up)
+      if (WEAPONS[m.gun] && m.gun) arm(me, m.up ?? NO_UP, m.gun)
+    }
     if (screen === 'lobby') setText($('lobbyMsg'), 'Waiting for the host. Kill cash is split evenly. Spend your share on your own gear.')
     refreshPause()
   } else if (m.t === 'snap') applySnap(m)
   else if (m.t === 'friends') receiveFriends(m)
   else if (m.t === 'ev' && m.e) handleEvent(m.e)
-  else if (m.t === 'fx') remoteShot(m.p, m.o, m.e, m.b)
+  else if (m.t === 'fx') remoteShot(m.p, m.o, m.e, m.b, m.g)
 }
 
 // The last attempt must outlive the host's timeout for a guest's previous connection.
 const RECONNECT_DELAYS = [1500, 3000, 6000]
-function onClientClose(text) {
+// Likewise for a player whose browser crashed. Their old connection fills the squad until the host gives up on it.
+const FULL_FOR = 12000
+const FULL_RETRY = 2000
+function onClientClose(text, why) {
   client = null
   if (leaving || role !== 'client') return
   if (!W) {
+    if (why === 'full' && performance.now() - joinedAt < FULL_FOR) {
+      setText($('lobbyMsg'), 'That room is full. Trying again in case someone just dropped…')
+      retryTimer = setTimeout(connectClient, FULL_RETRY)
+      return
+    }
     toTitle()
     menuMessage(text)
     return
   }
-  const final = text.includes('closed the room')
+  const final = why === 'final' || why === 'closed'
+  if (why === 'closed' && W.phase === 'over' && !W.lab) {
+    roomClosed = true
+    lostOpen = false
+    $('lost').hidden = true
+    // A guest who was ready for another run still holds the mouse.
+    document.exitPointerLock()
+    return
+  }
   if (!final && retries < RECONNECT_DELAYS.length) {
     const delay = RECONNECT_DELAYS[retries++]
     showLost(`Reconnecting to ${joinCode} (${retries}/${RECONNECT_DELAYS.length})…`, false)
@@ -663,13 +727,13 @@ function netTick(dt) {
     snapT -= dt
     if (snapT <= 0) {
       snapT = 0.05
-      host.broadcast(pack(W))
+      host.stream(pack(W))
     }
   } else if (role === 'client' && client && W) {
     stT -= dt
     if (stT <= 0) {
       stT = 0.05
-      client.send({ t: 'st', run: W.run, ready: locked(), x: r2(me.x), z: r2(me.z), yaw: r3(me.yaw), pitch: r3(me.pitch), f: me.firing ? 1 : 0, r: me.reviving, u: me.using })
+      client.send({ t: 'st', run: W.run, ready: locked(), x: r2(me.x), z: r2(me.z), yaw: r3(me.yaw), pitch: r3(me.pitch), f: me.firing ? 1 : 0, r: me.reviving, u: me.using, g: me.held })
     }
   }
 }
@@ -700,15 +764,25 @@ try {
 const ui = {
   priorBest: 0, best: 0, spectating: null, lastCash: -1, gain: 0, gainT: 0, myC: '',
   shopFx: [0, 0, 0, 0, 0, 0], broke: [0, 0, 0, 0, 0, 0],
-  deployed: false, hitT: 0, hitFor: 0.16, flashT: 0, hbT: 0, groanT: 2, overAt: 0, overReady: false, overShown: 0, lastState: 'up', staticLevel: 0, walked: 0, buys: 0, headshots: 0,
+  deployed: false, hitT: 0, hitFor: 0.16, flashT: 0, overAt: 0, overReady: false, overShown: 0, lastState: 'up', staticLevel: 0, walked: 0, buys: 0, headshots: 0,
   dirs: [0, 0, 0, 0].map(() => ({ a: 0, life: 0 })), dirNext: 0,
+  hit: null, downed: null, fall: null, again: false, askedAt: -9,
 }
 
+const hearing = new Hearing(sound)
+/** Whoever is watching a friend hears what the camera hears. */
+function ear() {
+  if (!ui.spectating) return me
+  const m = camera.matrixWorld.elements
+  return { x: camera.position.x, z: camera.position.z, yaw: Math.atan2(m[8], m[10]) }
+}
 function spatial(x, z) {
-  const dx = x - me.x, dz = z - me.z
-  const d = Math.hypot(dx, dz)
-  const pan = d > 0.5 ? (dx * Math.cos(me.yaw) - dz * Math.sin(me.yaw)) / d : 0
-  return [pan * 0.8, 1 / (1 + d * 0.16), d]
+  const { x: ex, z: ez, yaw } = ear()
+  return place(x - ex, z - ez, yaw)
+}
+const mateAt = id => {
+  const p = W.players.get(id)
+  return p ? spatial(p.rx, p.rz) : [0, 0.6, 5, 1]
 }
 
 const screens = Object.values(SCREENS)
@@ -730,19 +804,21 @@ function act(name, value) {
 function handleEvent(ev) {
   const mine = ev.p === me.id
   for (const part of screens) part.events?.[ev.k]?.(g, ev, mine)
+  if (ev.k === 'down' || ev.k === 'fell') noteFall(ev, mine)
   switch (ev.k) {
     case 'restart': {
       const sp = ev.spawns && ev.spawns[me.id]
       sentCard = false
       if (role === 'client') {
         W.run = ev.run
+        W.mode = ev.mode ?? W.mode
         W.phase = 'break'
         W.wave = 0
         W.zombies.clear()
         W.crates.clear()
       }
       resetLocal(sp ? sp[0] : me.x, sp ? sp[1] : me.z)
-      if (screen === 'over' && role === 'client') enterGame(false)
+      if (screen === 'over' && role === 'client') enterGame(!!ev.again?.includes(me.id))
       break
     }
     case 'wave':
@@ -756,6 +832,7 @@ function handleEvent(ev) {
       sharpenAfterWave()
       break
     case 'kill':
+      hearing.die(ev.id, ear())
       if (ev.head) headKills.add(ev.id)
       if (ev.by === me.id) {
         if (!W.zombies.get(ev.id)?.pdead) killFeedback(ev.head)
@@ -763,14 +840,17 @@ function handleEvent(ev) {
       }
       break
     case 'hurt':
-      if (mine) hurtFeedback(ev.from, ev.dmg)
+      if (!mine) break
+      ui.hit = { from: ev.from, x: me.x, z: me.z, yaw: me.yaw, reloading: me.reload > 0 }
+      hurtFeedback(ev.from, ev.dmg)
       break
     case 'swipe': {
-      const [pan, vol, d] = spatial(ev.at[0], ev.at[1])
-      if (d < 14) sfx.swipe(pan, vol)
+      const at = spatial(ev.at[0], ev.at[1])
+      if (at[2] < 14) sfx.swipe(at)
       break
     }
     case 'down':
+      if (!mine) sfx.mateDown(mateAt(ev.p))
       feed(mine ? 'YOU ARE DOWN · CRAWL TO YOUR SQUAD' : `${ev.name} IS DOWN · HOLD E NEAR THEM`, 'warn')
       break
     case 'revive':
@@ -785,6 +865,7 @@ function handleEvent(ev) {
       else feed(`${ev.name} CAUGHT A SECOND WIND`, 'team')
       break
     case 'bled':
+      sfx.mateLost(mine ? [0, 0.8, 1, 1] : mateAt(ev.p))
       feed(mine ? 'YOU BLED OUT · BACK NEXT WAVE' : `${ev.name} BLED OUT · BACK NEXT WAVE`, 'warn')
       break
     case 'respawn': {
@@ -835,6 +916,12 @@ function handleEvent(ev) {
   }
 }
 
+/** Remember what the results card will say about the end. */
+function noteFall(ev, mine) {
+  ui.fall = ev
+  if (mine && ui.hit) ui.downed = { ...ui.hit, type: ev.type }
+}
+
 function shockFx(at) {
   if (!Array.isArray(at)) return
   const [x, z] = at
@@ -843,8 +930,8 @@ function shockFx(at) {
     puffs.emit(x + Math.cos(a) * 0.4, 0.3, z + Math.sin(a) * 0.4, Math.cos(a) * 6, rand(0.2, 0.7), Math.sin(a) * 6, rand(0.45, 0.7), 0.5, 0.9, 0.85, 0)
   }
   for (let i = 0; i < 26; i++) particle(x, 1, z, rand(-3.2, 3.2), rand(1, 4.2), rand(-3.2, 3.2), rand(0.3, 0.7), 0.6, 1, 0.92, 6)
-  const [pan, vol, d] = spatial(x, z)
-  if (d < 30) sfx.shock(pan, vol)
+  const from = spatial(x, z)
+  if (from[2] < 30) sfx.shock(from)
 }
 
 function killFeedback(head) {
@@ -857,7 +944,7 @@ function killFeedback(head) {
 }
 
 function hurtFeedback(from, dmg) {
-  sfx.hurt()
+  sfx.hurt(dmg)
   ui.flashT = Math.min(1, 0.45 + dmg / 40)
   me.shake = Math.min(1.2, me.shake + dmg / 25)
   const dx = from[0] - me.x, dz = from[1] - me.z
@@ -869,17 +956,19 @@ function hurtFeedback(from, dmg) {
   slot.life = 1
 }
 
-function remoteShot(pid, o, e, blood) {
+function remoteShot(pid, o, e, blood, gun = 0) {
   if (!Array.isArray(o) || !Array.isArray(e)) return
   _a.set(o[0], o[1], o[2])
   _b.set(e[0], e[1], e[2])
+  const G = WEAPONS[gun] ?? WEAPONS[0]
   tracer(_a, _b)
+  const fan = G.cone * _a.distanceTo(_b)
+  for (let i = 0; i < 2 && fan; i++) tracer(_a, _v.set(_b.x + rand(-fan, fan), _b.y + rand(-fan, fan), _b.z + rand(-fan, fan)))
   if (blood) {
     bloodBurst(_b, _v.subVectors(_b, _a).normalize(), false)
     if (Math.random() < 0.3) splat(_b.x, _b.z, rand(0.35, 0.6))
   } else impactBurst(_b, 'box')
-  const [pan, vol] = spatial(o[0], o[2])
-  sfx.remoteShot(pan, vol)
+  sfx.remoteShot(spatial(o[0], o[2]), G.id)
   const v = pViews.get(pid)
   if (v) v.fireT = 0.15
 }
@@ -924,8 +1013,11 @@ function resetLocal(x, z) {
   headKills.clear()
   ui.overAt = 0
   ui.overReady = false
+  ui.hit = ui.downed = ui.fall = null
+  ui.askedAt = -9
   ui.lastState = 'up'
   ui.staticLevel = 0
+  hearing.reset()
   for (const v of zViews.values()) releaseZView(v)
   zViews.clear()
   canvas.style.filter = ''
@@ -959,11 +1051,12 @@ function weaponEffects(rec, { reload, shot }, simulated = false) {
     if (shot) {
       const range = shot.end
       const point = ['x', 'y', 'z'].map(k => shot.o[k] + shot.d[k] * range)
-      remoteShot(rec.id, [shot.o.x, shot.o.y, shot.o.z], point, shot.hits.length)
+      remoteShot(rec.id, [shot.o.x, shot.o.y, shot.o.z], point, shot.hits.length, shot.gun)
     }
     return
   }
-  if (reload) sfx.reload(reload)
+  const G = WEAPONS[shot?.gun ?? me.held]
+  if (reload) G.shells ? sfx.shell(reload) : sfx.reload(reload)
   if (!shot) return
   _o.copy(shot.o)
   _d.copy(shot.d)
@@ -972,6 +1065,13 @@ function weaponEffects(rec, { reload, shot }, simulated = false) {
   muzzle.getWorldPosition(_m)
   muzzleLight.position.copy(_m)
   tracer(_m, _e)
+  // Two pellets from either side of the ring show how wide the blast went.
+  for (const ray of [shot.rays[3], shot.rays[7]]) {
+    if (!ray) continue
+    _a.copy(_o).addScaledVector(ray.d, Math.max(0.6, ray.end))
+    tracer(_m, _a)
+    if (ray.kind !== 'none') impactBurst(_a, ray.kind)
+  }
   const hits = []
   if (shot.hits.length) {
     const head = shot.hits[0].head
@@ -994,18 +1094,21 @@ function weaponEffects(rec, { reload, shot }, simulated = false) {
       z.pdmgT = now
       if (z.hp - z.pdmg <= 0 && !z.pdead) {
         z.pdead = now
+        hearing.die(z.id, ear())
         if (h.head) headKills.add(z.id)
         killFeedback(h.head)
       }
       hits.push([z.id, dmg, h.head ? 1 : 0])
-    } else if (!simulated) combat.damageZombie(z.id, dmg, h.head, me.id)
+    } else if (!simulated) combat.damageZombie(z.id, dmg, h.head, me.id, h.stun)
   }
   if (shot.kind !== 'none') impactBurst(_e, shot.kind)
   const o = [r2(_m.x), r2(_m.y), r2(_m.z)], e = [r2(_e.x), r2(_e.y), r2(_e.z)]
   const b = shot.hits.length ? 1 : 0
-  if (role === 'client' && client) client.send({ t: 'shot', run: W.run, o, e, b, h: hits })
-  else if (role === 'host' && host) host.broadcast({ t: 'fx', p: me.id, o, e, b })
-  sfx.shot((rec.oc > 0 ? 1.1 : 1) * (1 + 0.05 * rec.up[0]))
+  if (role === 'client' && client) client.send({ t: 'shot', run: W.run, o, e, b, g: shot.gun, h: hits })
+  else if (role === 'host' && host) host.broadcast({ t: 'fx', p: me.id, o, e, b, g: shot.gun })
+  sfx.shot((rec.oc > 0 ? 1.1 : 1) * (1 + 0.05 * rec.up[0]), G.id)
+  if (G.shells) sfx.pump(me.fireCd)
+  if (!(rec.oc > 0) && me.mag < G.low) sfx.lowAmmo(me.mag)
   fireFlash()
 }
 
@@ -1068,7 +1171,7 @@ function updateCamera(dt) {
   const sh = me.shake * 0.05
   camera.position.set(x + rand(-sh, sh), y + rand(-sh, sh), z)
   camera.rotation.set(pitch, yaw, roll)
-  const fov = (me.sprint ? 79 : 72 + (ADS_FOV - 72) * me.ads) + me.punch * 2.2
+  const fov = (me.sprint ? 79 : 72 + (WEAPONS[me.held].fov - 72) * me.ads) + me.punch * 2.2
   if (Math.abs(me.fov - fov) > 0.01) {
     me.fov = damp(me.fov, fov, 8, dt)
     camera.fov = me.fov
@@ -1078,9 +1181,8 @@ function updateCamera(dt) {
 }
 
 function updateViews(dt) {
-  updateHorde(W, dt, (z, T) => {
-    const [pan, vol, d] = spatial(z.rx, z.rz)
-    if (d < 26) sfx.groan(pan, vol, T.pitch)
+  updateHorde(W, dt, z => {
+    hearing.groan(z, ear())
   })
 
   for (const p of W.players.values()) {
@@ -1091,8 +1193,10 @@ function updateViews(dt) {
     v.lx = p.rx
     v.lz = p.rz
     v.root.position.set(p.rx, 0, p.rz)
-    v.root.visible = (p.rx - me.x) ** 2 + (p.rz - me.z) ** 2 > 0.24
-    const faint = inSightLine(p)
+    const d = Math.hypot(p.rx - me.x, p.rz - me.z)
+    v.root.visible = d > 0.49
+    const faint = d < TOO_CLOSE + (v.faint ? 0.15 : 0) || inSightLine(p)
+    v.outline.opacity = ghostOpacity(d)
     if (v.faint !== faint) {
       for (const [mesh, material] of v.parts) mesh.material = faint ? v.outline : material
       v.faint = faint
@@ -1117,10 +1221,12 @@ function updateViews(dt) {
 function smoothRemote(dt) {
   for (const z of W.zombies.values()) {
     if (role === 'client') {
-      z.rx = damp(z.rx, z.x, 12, dt)
-      z.rz = damp(z.rz, z.z, 12, dt)
+      // A leap covers a metre between snapshots, and has to touch down where it lands.
+      const k = z.st === 'leap' || z.st === 'land' ? 26 : 12
+      z.rx = damp(z.rx, z.x, k, dt)
+      z.rz = damp(z.rz, z.z, k, dt)
       z.ryaw = angleDamp(z.ryaw, z.yaw, 12, dt)
-      if (z.st === 'rise') z.t += dt
+      z.t += dt
     } else {
       z.rx = z.x
       z.rz = z.z
@@ -1144,22 +1250,9 @@ function checkOver() {
 }
 
 function ambientAudio(dt) {
-  ui.groanT -= dt
-  if (ui.groanT <= 0 && W.zombies.size) {
-    const list = [...W.zombies.values()]
-    const z = pick(list)
-    const [pan, vol, d] = spatial(z.rx, z.rz)
-    if (d < 24 && !z.pdead) sfx.groan(pan, vol, TYPES[z.type].pitch)
-    ui.groanT = rand(0.6, 1.8) / Math.sqrt(Math.max(1, list.length / 4))
-  }
   const rec = myRec()
-  if (rec && rec.state === 'up' && rec.hp < 30) {
-    ui.hbT -= dt
-    if (ui.hbT <= 0) {
-      sfx.heartbeat()
-      ui.hbT = 0.55 + rec.hp / 60
-    }
-  }
+  hearing.update(dt, W, ear(), rec)
+  me.shake += hearing.tremor
   const inZone = !!(W.zone && rec && rec.state === 'up' && (me.x - W.zone.x) ** 2 + (me.z - W.zone.z) ** 2 < ZONE_R * ZONE_R && W.phase === 'wave')
   setUplink(inZone, W.zone ? W.zone.charge : 0)
 }
@@ -1231,12 +1324,12 @@ function updateHint(rec, affordable, busy) {
   for (const z of W.zombies.values()) if (!z.pdead) nearest = Math.min(nearest, Math.hypot(z.rx - me.x, z.rz - me.z))
   const line = W.lab || !rec || !ui.deployed || rec.state === 'dead' ? '' : coach({
     up: rec.state === 'up', hp: rec.hp, kills: rec.kills, headshots: ui.headshots, cash: rec.cash, affordable, nearest, busy,
-    walked: ui.walked, buys: ui.buys, sprinting: me.sprint, resting: W.phase === 'break' && W.wave > 0,
-    outsideRing: !!W.zone && Math.hypot(me.x - W.zone.x, me.z - W.zone.z) > ZONE_R, transmissions: W.tx,
+    walked: ui.walked, buys: ui.buys, sprinting: me.sprint, gun: me.gun, held: me.held, lockers: lockersLit(W), resting: W.phase === 'break' && W.wave > 0,
+    outsideRing: !!W.zone && Math.hypot(me.x - W.zone.x, me.z - W.zone.z) > ZONE_R, transmissions: W.tx, pack: isPack(W.wave),
   })
   const h = $('hint')
   if (line && h._html !== line) h.innerHTML = h._html = line
-  setStyle(h, 'opacity', line ? '1' : '0')
+  setStyle(h, 'opacity', line && tipFits(W, rec) ? '1' : '0')
 }
 
 const markerEls = new Map()
@@ -1267,16 +1360,17 @@ function marker(key, cls, html, x, y, z, edge, color) {
   if (behind) {
     sx = -sx
     sy = -sy
+    if (Math.abs(sy) < 0.3) sy = -0.85
   }
   const limitX = 1 - Math.min(0.4, (cls === 'down' ? 196 : 124) * uiScale / window.innerWidth)
-  const limitY = 1 - Math.min(0.52, 216 * uiScale / window.innerHeight)
+  // Labels along the bottom sit above the open armory.
+  const limitY = 1 - Math.min(0.52, (sy < 0 && !$('shop').hidden ? 352 : 216) * uiScale / window.innerHeight)
   const onScreen = !behind && Math.abs(sx) < limitX && Math.abs(sy) < limitY
   if (!onScreen) {
     if (!edge) {
       setStyle(el, 'display', 'none')
       return
     }
-    if (behind && Math.abs(sy) < 0.3) sy = -0.85
     const m = Math.max(Math.abs(sx) / limitX, Math.abs(sy) / limitY, 1e-3)
     sx /= m
     sy /= m
@@ -1285,18 +1379,21 @@ function marker(key, cls, html, x, y, z, edge, color) {
   const px = (sx * 0.5 + 0.5) * window.innerWidth
   const py = (-sy * 0.5 + 0.5) * window.innerHeight
   el.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px) translate(-50%, -100%)`
+  const off = Math.hypot(px / window.innerHeight - 0.5 * window.innerWidth / window.innerHeight, (py - 16 * uiScale) / window.innerHeight - 0.5)
+  setStyle(el, 'opacity', labelShows(cls, off, me.ads).toFixed(2))
 }
 
 function updateHud(dt) {
   const rec = myRec()
   const state = rec ? rec.state : 'up'
-  if (!W.lab && W.wave > ui.best) {
+  // Someone who joins to find the squad already beaten has not played this wave.
+  if (!W.lab && W.wave > ui.best && (W.phase !== 'over' || career.runs.has(W.run))) {
     ui.best = W.wave
     store.set(bestKey(W.mode, role !== 'solo'), ui.best)
   }
   setText($('waveNum'), pad2(W.lab?.wave ?? Math.max(1, W.wave)))
   const sub = W.phase === 'wave' ? `${W.left} LEFT`
-    : W.phase === 'break' ? `${W.lab ? 'START' : 'NEXT WAVE'} IN ${Math.max(0, Math.ceil(W.timer))}`
+    : W.phase === 'break' ? `${W.lab ? 'START' : W.wave ? 'NEXT WAVE' : 'ON AIR'} IN ${Math.max(0, Math.ceil(W.timer))}`
     : W.phase === 'staging' ? 'DEPLOYING' : W.won ? 'CLEARED' : 'SIGNAL LOST'
   setText($('waveSub'), sub)
 
@@ -1322,7 +1419,7 @@ function updateHud(dt) {
   }
   for (const c of W.crates.values()) {
     const d = Math.round(Math.hypot(c.x - me.x, c.z - me.z))
-    marker('c' + c.id, 'crate', `<div class="ic"></div><span>${PICKUPS[c.kind].label} ${d}m</span>`, c.x, 1.4, c.z, c === nearest)
+    marker('c' + c.id, 'crate', `<div class="ic"></div><span>${PICKUPS[c.kind].label} · ${d}m</span>`, c.x, 1.4, c.z, c === nearest)
   }
 
   const near = state === 'up' ? nearbyDowned(REVIVE_REACH) : null
@@ -1334,7 +1431,7 @@ function updateHud(dt) {
     const c = SLOT_CSS[p.slot % SLOT_CSS.length]
     if (p.state === 'down') {
       const bar = p.revive > 0 ? `<div class="hp"><i style="width:${Math.round(p.revive * 100)}%"></i></div>` : ''
-      marker('p' + p.id, 'down', `<div class="ic"></div><span>${p.name} · ${Math.max(0, Math.ceil(p.bleed))}s · ${Math.round(d)}m</span>${bar}`, p.rx, 1.2, p.rz, true)
+      marker('p' + p.id, hearing.ping === p.id ? 'down ping' : 'down', `<div class="ic"></div><span>${p.name} · ${Math.max(0, Math.ceil(p.bleed))}s · ${Math.round(d)}m</span>${bar}`, p.rx, 1.2, p.rz, true)
     } else if (p.state === 'up') {
       marker('p' + p.id, 'ally', `<span>${p.name}</span><div class="hp"><i style="width:${Math.round(p.hp)}%"></i></div>`, p.rx, 2.15, p.rz, false, c)
     }
@@ -1371,16 +1468,17 @@ function updateHud(dt) {
   setText($('kills'), `${rec ? rec.kills : 0} KILL${rec?.kills === 1 ? '' : 'S'}`)
 
   const up = rec ? rec.up : NO_UP
-  const st = gunStats(up)
+  const G = WEAPONS[me.held]
+  const fewLeft = me.mag <= G.low
   const oc = rec && rec.oc > 0
   $('hud').classList.toggle('spectating', !!ui.spectating)
   setText($('mag'), oc ? '∞' : String(me.mag))
-  setText($('magMax'), '/ ' + st.mag)
-  $('ammo').classList.toggle('low', !oc && me.mag <= 6)
+  setText($('magMax'), '/ ' + (me.held ? me.reserve : gunStats(up).mag))
+  $('ammo').classList.toggle('low', !oc && fewLeft)
   setStyle($('rlBar'), 'width', me.reload > 0 ? `${Math.round((1 - me.reload / me.reloadLen) * 100)}%` : '0%')
   $('oc').hidden = !oc
   if (oc) setText($('oc'), W.phase === 'wave' ? `OVERCLOCK ${rec.oc.toFixed(1)}s` : `OVERCLOCK ${rec.oc.toFixed(1)}s · HELD`)
-  setText($('weapon'), `${gunName(up)} · AUTO${st.pierce ? ' · AP' : ''}`)
+  setText($('weapon'), gunLine(up, me))
 
   const cash = rec ? rec.cash : 0
   if (ui.lastCash >= 0 && cash > ui.lastCash) {
@@ -1439,11 +1537,11 @@ function updateHud(dt) {
     bar = near.revive
     tone = 'help'
   } else if (spot && (me.using || !me.reload)) {
-    prompt = me.using ? spot.label : `HOLD E · ${spot.label}`
+    prompt = me.using || spot.off ? spot.label : `HOLD E · ${spot.label}`
     bar = spot.bar ?? -1
-    tone = 'help'
+    tone = spot.off ? 'off' : 'help'
   } else if (me.reload > 0) prompt = 'RELOADING'
-  else if (!oc && me.mag <= 6 && state === 'up') prompt = me.mag === 0 ? 'EMPTY · PRESS R' : 'LOW AMMO · R TO RELOAD'
+  else if (!oc && fewLeft && state === 'up') prompt = me.held && !me.reserve ? `LAST ${G.ammo} · Q CARBINE` : me.mag === 0 ? 'EMPTY · PRESS R' : 'LOW AMMO · R TO RELOAD'
   if (!tone && prompt && me.mag === 0 && !me.reload) tone = 'down'
   if (W.phase === 'staging') {
     const count = [...W.players.values()].filter(p => p.ready).length
@@ -1458,7 +1556,7 @@ function updateHud(dt) {
     if (bar >= 0) setStyle($('promptBar'), 'width', `${Math.round(bar * 100)}%`)
   }
 
-  const spread = 0.0025 + me.bloom + (Math.hypot(me.vx, me.vz) / WALK) * 0.011
+  const spread = G.spread + G.cone + me.bloom + (Math.hypot(me.vx, me.vz) / WALK) * G.move
   const gap = 5 + spread * 650
   const ticks = $('cross').children
   ticks[0].style.top = `${-gap - 8}px`
@@ -1470,7 +1568,7 @@ function updateHud(dt) {
   ui.hitT = Math.max(0, ui.hitT - dt)
   const punch = ui.hitT / ui.hitFor
   setStyle($('hit'), 'opacity', Math.min(1, ui.hitT / 0.12).toFixed(2))
-  if (punch > 0) setStyle($('hit'), 'transform', `scale(${($('hit').classList.contains('kill') ? 1.3 + punch ** 3 : 1 + 0.25 * punch).toFixed(3)})`)
+  if (punch > 0) setStyle($('hit'), 'transform', `scale(${(($('hit').classList.contains('kill') ? 1.3 + punch ** 3 : 1 + 0.25 * punch) * (1 - 0.4 * me.ads)).toFixed(3)})`)
   ui.flashT = Math.max(0, ui.flashT - dt * 2.2)
   const fx = settings.fx === 'high' ? 0.45 : 1
   setStyle($('flash'), 'opacity', (ui.flashT * fx).toFixed(3))
@@ -1517,6 +1615,7 @@ function updateGrade(dt) {
   u.uTime.value = clock % 1000
   u.uHurt.value = rec ? ui.flashT : 0
   u.uLow.value = !rec ? 0 : state === 'up' ? Math.pow(clamp(1 - rec.hp / 60, 0, 1), 1.4) : state === 'down' ? 0.9 : 0
+  u.uBeat.value = state === 'down' ? 0.5 + 0.5 * Math.sin(clock * 3) : hearing.beat
   u.uDead.value = damp(u.uDead.value, rec && (state === 'dead' || W.phase === 'over') ? 1 : 0, 3, dt)
   u.uAspect.value = window.innerWidth / Math.max(1, window.innerHeight)
 }
@@ -1848,7 +1947,7 @@ function enterGame(withLock) {
   setScreen('game')
   setAmbience(0.42)
   me.raise = 1
-  ui.deployed = false
+  ui.deployed = locked()
   canvas.style.filter = ''
   if (withLock) lock()
   refreshPause()
@@ -1879,8 +1978,31 @@ function restartRun() {
     const { fight, profile } = watch
     return enterLab(W.lab, s => watchBots(s, fight.bodies.length, profile))
   }
-  beginRun()
+  const regroup = role === 'host' && !W.lab
+  beginRun(regroup ? 4 : undefined)
   enterGame(true)
+}
+
+/** This player's own mark. A guest trusts the last press until the host has had time to answer. */
+const wantsMore = () => (clock - ui.askedAt < 0.6 ? ui.again : !!W.again?.has(me.id))
+
+/** R on the results screen. The host's second press starts without the others. */
+function oneMore() {
+  if (roomClosed) return
+  if (W.lab || role === 'solo' || (role === 'host' && wantsMore())) return restartRun()
+  ui.again = !wantsMore()
+  ui.askedAt = clock
+  act('again', ui.again)
+  // Chrome gives the mouse only just after a key or click, and the others may take a while. Hold it from here.
+  if (!ui.again) document.exitPointerLock()
+  else try { canvas.requestPointerLock()?.catch?.(() => {}) } catch {}
+}
+
+function updateOver() {
+  if (screen !== 'over' || !ui.overReady || W.lab) return
+  if (roomClosed) closeCard()
+  else if (role === 'host' && votes(W).all) restartRun()
+  else updateCard(W, { role, myId: me.id, ready: wantsMore() })
 }
 
 function clearMatch() {
@@ -1935,7 +2057,7 @@ function startOverSequence() {
   if (W.lab) {
     mouseDown = aimDown = false
     if (!W.won) sfx.death()
-    else sfx.waveStart(W.wave)
+    else sfx.waveClear()
     return finishLab()
   }
   ui.overAt = clock
@@ -1950,28 +2072,33 @@ function showOver() {
   ui.overShown = clock
   if (document.pointerLockElement) document.exitPointerLock()
   const rec = myRec()
-  const players = [...W.players.values()].sort((a, b) => b.score - a.score)
-  const record = W.wave > ui.priorBest ? 'New best' : 'Best wave'
-  const results = [MODES[W.mode].label, role === 'solo' ? 'SOLO' : 'CO-OP', fmtTime(W.time), `${record} ${pad2(ui.best)}`]
-  if (W.mode === 'uplink') results.push(`${W.tx} transmission${W.tx === 1 ? '' : 's'}`)
-  $('overSub').textContent = results.join(' · ')
-  const acc = me.shots ? Math.round((me.hits / me.shots) * 100) : 0
-  const hs = rec && rec.kills ? Math.round((rec.heads / rec.kills) * 100) : 0
-  $('stats').innerHTML = [['WAVE', W.wave], ['KILLS', rec ? rec.kills : 0], ['HEADSHOTS', hs + '%'], ['ACCURACY', acc + '%']].map(([k, v]) => `<div>${k}<b>${v}</b></div>`).join('')
-  $('board').hidden = players.length < 2
-  $('board').innerHTML = '<tr><th>OPERATOR</th><th>SCORE</th><th>KILLS</th><th>HEADS</th><th>RESCUES</th></tr>' + players.map(p => `<tr><td>${p.name}${p.id === me.id ? ' (YOU)' : ''}</td><td>${p.score}</td><td>${p.kills}</td><td>${p.heads}</td><td>${p.rescues}</td></tr>`).join('')
+  const summary = [MODES[W.mode].label, role === 'solo' ? 'SOLO' : 'CO-OP', fmtTime(W.time)]
+  if (W.mode === 'uplink') summary.push(`${W.tx}\u00a0TRANSMISSION${W.tx === 1 ? '' : 'S'}`)
+  showCard(W, {
+    myId: me.id, best: career.runs.has(W.run) ? ui.priorBest : null, fall: ui.fall, tip: rec && career.runs.has(W.run) ? advice(me, rec, ui.downed) : '', summary: summary.join(' · '), slotColors: SLOT_CSS,
+  })
   const { level } = progress(career.me)
   setText($('overCareer'), `LEVEL ${pad2(level)} · +${rec ? progress(rec).xp : 0} XP`)
-  $('overTitle').classList.remove('win')
-  $('overTitle').innerHTML = 'DEAD <em>AIR</em>'
-  $('btnAgain').disabled = role === 'client'
-  $('btnAgain').innerHTML = role === 'client' ? 'Host restarts' : 'Restart <kbd>R</kbd>'
   $('btnOverQuit').textContent = role === 'client' ? 'Leave' : 'Title'
   setScreen('over')
+  sfx.signOff()
+}
+
+/** What Enter does on the title. */
+function startMain() {
+  if (invited) startJoin(invited)
+  else startSolo()
 }
 
 window.addEventListener('keydown', e => {
   if ($('friendsDialog').open || $('labDialog').open) return
+  if (screen === 'menu' && e.code === 'Enter' && !e.repeat && !onPhone
+    && (e.target === $('callsign') || e.target?.dataset?.mode === settings.mode)) {
+    e.preventDefault()
+    // Leaving the box saves the callsign.
+    e.target.blur()
+    return startMain()
+  }
   if (e.target && e.target.tagName === 'INPUT') return
   if (watch && screen === 'game') {
     if (e.repeat) return
@@ -1988,8 +2115,7 @@ window.addEventListener('keydown', e => {
   }
   keys.add(e.code)
   if (screen === 'menu' && e.code === 'Enter' && e.target?.tagName !== 'BUTTON' && !onPhone) {
-    if (invited) startJoin(invited)
-    else startSolo()
+    startMain()
   }
   else if (screen === 'game' && inputActive()) {
     if (e.code === 'KeyR' && !e.repeat) reloadRequested = true
@@ -1998,17 +2124,19 @@ window.addEventListener('keydown', e => {
     if (!e.repeat) presses.get(e.code)?.(g)
     if (e.code === 'Space' || e.code === 'Tab') e.preventDefault()
   // A player still mashing R to reload must not skip the results.
-  } else if (screen === 'over' && e.code === 'KeyR' && !e.repeat && ui.overReady && clock - ui.overShown > 0.7) restartRun()
+  } else if (screen === 'over' && e.code === 'KeyR' && !e.repeat && ui.overReady && clock - ui.overShown > 0.7) oneMore()
 })
 window.addEventListener('keyup', e => keys.delete(e.code))
 window.addEventListener('blur', () => {
   keys.clear()
   mouseDown = aimDown = false
 })
+const MOUSE_STEP = 1500
 window.addEventListener('mousemove', e => {
   if (!inputActive()) return
-  const mx = clamp(e.movementX || 0, -250, 250)
-  const my = clamp(e.movementY || 0, -250, 250) * (settings.invertY ? -1 : 1)
+  // Browsers add up all the movement since the last frame, so a quick turn arrives as one large step.
+  const mx = clamp(e.movementX || 0, -MOUSE_STEP, MOUSE_STEP)
+  const my = clamp(e.movementY || 0, -MOUSE_STEP, MOUSE_STEP) * (settings.invertY ? -1 : 1)
   const s = 0.0022 * settings.sens * (camera.fov / 72)
   me.yaw = wrap(me.yaw - mx * s)
   me.pitch = clamp(me.pitch - my * s, -1.45, 1.45)
@@ -2025,6 +2153,9 @@ canvas.addEventListener('mousedown', e => {
   if (e.button === 2) aimDown = true
   presses.get('Mouse' + e.button)?.(g)
 })
+window.addEventListener('wheel', () => {
+  if (inputActive() && !watch) presses.get('Wheel')?.(g)
+}, { passive: true })
 window.addEventListener('mouseup', e => {
   if (e.button === 0) mouseDown = false
   if (e.button === 2) aimDown = false
@@ -2046,7 +2177,16 @@ window.addEventListener('resize', () => {
   pace.load = pace.peak = pace.strained = 0
   fitView()
 })
-window.addEventListener('beforeunload', () => teardownNet())
+// The side buttons would leave the page, and the run or the whole room with it.
+for (const type of ['mousedown', 'mouseup']) {
+  window.addEventListener(type, e => {
+    if (e.button === 3 || e.button === 4) e.preventDefault()
+  })
+}
+window.addEventListener('beforeunload', e => {
+  if (screen === 'game' && !watch && W?.phase !== 'over') e.preventDefault()
+})
+window.addEventListener('pagehide', () => teardownNet())
 
 for (const b of document.querySelectorAll('.seg button')) {
   b.addEventListener('click', () => {
@@ -2081,16 +2221,16 @@ $('watchSeat').addEventListener('click', watchNext)
 $('watchExit').addEventListener('click', exitWatch)
 $('joinForm').addEventListener('submit', e => {
   e.preventDefault()
-  const code = cleanCode($('joinCode').value)
-  if (code.length !== 4) {
-    menuMessage('Enter the 4-character room code from the host.')
+  const code = typedRoom($('joinCode').value)
+  if (!invitedRoom('#' + code)) {
+    menuMessage(code.length === 4 ? 'Check the code. Room codes never use I, L, O, 0 or 1.' : 'Enter the 4-character room code from the host.')
     $('joinCode').focus()
     return
   }
   startJoin(code)
 })
 $('joinCode').addEventListener('input', e => {
-  e.target.value = cleanCode(e.target.value)
+  e.target.value = typedRoom(e.target.value)
 })
 const friends = mountFriendsBoard({ career, settings, setSharing, save: saveCareer, saved: () => careerSaved })
 showSharing()
@@ -2121,7 +2261,7 @@ $('needsPc').hidden = !onPhone
 $('menu').classList.toggle('on-phone', onPhone)
 $('btnSendLink').addEventListener('click', async () => {
   try {
-    if (navigator.share) await navigator.share({ title: 'Dead Air', url: location.href })
+    if (navigator.share) await navigator.share({ title: 'Zombie Zenith', url: location.href })
     else {
       await navigator.clipboard.writeText(location.href)
       setText($('btnSendLink'), 'Link copied')
@@ -2171,7 +2311,15 @@ $('btnFx').addEventListener('click', () => {
   refreshPause()
 })
 $('btnQuit').addEventListener('click', toTitle)
-$('btnAgain').addEventListener('click', restartRun)
+$('btnAgain').addEventListener('click', oneMore)
+$('nextRun').addEventListener('click', e => {
+  const mode = e.target.dataset.next
+  if (role !== 'host' || !MODES[mode]) return
+  sfx.ui()
+  act('next', mode)
+  settings.mode = mode
+  store.set('mode', mode)
+})
 $('btnOverQuit').addEventListener('click', toTitle)
 $('btnRetry').addEventListener('click', () => {
   retries = 0
@@ -2201,15 +2349,18 @@ for (const button of invertButtons) {
 }
 showInvertY()
 
-const sens = $('sens'), vol = $('vol')
+const sens = $('sens'), vol = $('vol'), tune = $('music')
 sens.value = String(settings.sens)
 vol.value = String(settings.vol)
+tune.value = String(settings.music)
 const showSliders = () => {
   setText($('sensOut'), settings.sens.toFixed(2))
   setText($('volOut'), String(Math.round(settings.vol * 100)))
+  setText($('musicOut'), String(Math.round(settings.music * 100)))
 }
 showSliders()
 setVolume(settings.vol)
+setMusic(settings.music)
 sens.addEventListener('input', () => {
   settings.sens = +sens.value
   store.set('sens', settings.sens)
@@ -2219,6 +2370,12 @@ vol.addEventListener('input', () => {
   settings.vol = +vol.value
   setVolume(settings.vol)
   store.set('vol', settings.vol)
+  showSliders()
+})
+tune.addEventListener('input', () => {
+  settings.music = +tune.value
+  setMusic(settings.music)
+  store.set('music', settings.music)
   showSliders()
 })
 document.addEventListener('pointerdown', () => initAudio(), { once: true })
@@ -2272,6 +2429,7 @@ function frame(now) {
   }
 
   if (inMenu || !W) {
+    setPaused(false)
     updateMenu(dt)
     if (screen === 'lobby' && Math.floor(clock * 4) !== Math.floor((clock - dt) * 4)) renderRoster()
     netTick(dt)
@@ -2289,6 +2447,7 @@ function frame(now) {
       ui.lastState = state
     }
     if (!W.lab && W.phase === 'over' && ui.overAt && !ui.overReady && clock - ui.overAt > 1.8) showOver()
+    updateOver()
     // A paused fight must hold still behind the menu.
     if ((frozen && W.phase !== 'over') || watch?.paused) fxDt = 0
     updateViews(fxDt)
@@ -2296,6 +2455,7 @@ function frame(now) {
     // Markers project through this frame's camera, which otherwise updates only when it renders.
     camera.updateMatrixWorld()
     updateHud(dt)
+    setPaused((frozen && W.phase !== 'over') || !!watch?.paused)
     if (!frozen) ambientAudio(dt)
     else setUplink(false, 0)
   }
@@ -2305,7 +2465,7 @@ function frame(now) {
   const dusk = inMenu || !W ? 0 : clamp((W.wave - 1) / 4, 0, 1)
   darkness = dusk === 0 ? 0 : damp(darkness, dusk, 0.38, dt)
   torch.intensity = inMenu ? 0 : 16 + 8 * darkness
-  updateArt(clock, darkness)
+  updateArt(clock, darkness, inMenu || !W ? undefined : hearing.mood)
   keepPace(dt, !inMenu && !!W && W.phase !== 'over' && fxDt > 0)
   drawTimed(settings.fx === 'high' ? drawHigh : drawLow)
 }

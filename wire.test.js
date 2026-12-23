@@ -60,3 +60,13 @@ test('a host cannot slip markup into the numbers a guest puts on screen', () => 
   const p = guest.players.get(1)
   assert.deepEqual([guest.wave, p.score, p.kills, p.heads, p.rescues, p.up[0]], [0, 0, 0, 0, 0, 0])
 })
+
+test('a guest sees a new callsign on a player they already know', () => {
+  const W = newWorld('survival')
+  W.players.set(1, newPlayer(1, 'MOTH-3', 0))
+  const copy = newWorld('survival')
+  unpack(copy, pack(W))
+  W.players.get(1).name = 'KILO'
+  unpack(copy, pack(W))
+  assert.equal(copy.players.get(1).name, 'KILO')
+})

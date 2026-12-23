@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { LIMBER, upgradeCost } from '../rules.js'
 import { PROFILES, makeAgent, seats } from './agents.js'
+import { STRANGER } from './balance.js'
 import { playRuns } from './pool.js'
 import { playRun, run, startRun } from './runner.js'
 import { compareRuns, search, usual } from './search.js'
@@ -50,9 +51,8 @@ test('the original bots still fight exactly as they did before personalities', (
 })
 
 test('someone who has never played gets through the first wave', () => {
-  const stranger = { reactionMs: 1500, aimError: 20, movement: 'hold', fov: 80, panic: 3, spray: true, reload: 'empty' }
   // Each of these openings killed this player before the first waves were slowed.
-  for (const seed of [1, 6, 18, 22, 31, 36, 37]) assert.equal(playRun({ seed, profile: stranger, waves: 1 }).cleared, 1, `seed ${seed}`)
+  for (const seed of [1, 6, 18, 22, 31, 36, 37]) assert.equal(playRun({ seed, profile: STRANGER, waves: 1 }).cleared, 1, `seed ${seed}`)
 })
 
 test('a personality misses what is behind it until it is close enough to hear', () => {

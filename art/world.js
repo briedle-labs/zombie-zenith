@@ -27,6 +27,8 @@ const ATMOS = {
   lampNight: new THREE.Color(2.3, 1.02, 0.3),
   poolDay: new THREE.Color(0.55, 0.38, 0.2),
   poolNight: new THREE.Color(5.2, 2.7, 1.0),
+  poolAlarm: new THREE.Color(5.0, 0.4, 0.2),
+  floodAlarm: new THREE.Color(1, 0.12, 0.06),
   beamDay: new THREE.Color(1.0, 0.8, 0.52),
   beamNight: new THREE.Color(1.0, 0.68, 0.34),
   snowDay: new THREE.Color(0.86, 0.66, 0.68),
@@ -84,8 +86,9 @@ function buildLightingAndFog(scene) {
 }
 
 /**
- * Populates the Three.js scene with the complete Dead Air alpine outpost.
- * Returns updateWorld(timeSeconds, darkness = 0) to animate the scene and transition dusk into night.
+ * Populates the Three.js scene with the complete Zombie Zenith alpine outpost.
+ * Returns updateWorld(timeSeconds, darkness = 0, { power, alarm }) to animate the scene and transition dusk into night.
+ * `power` dims every electric light, and `alarm` turns the floodlights red.
  */
 export function buildWorld(scene) {
   const shadowQuads = [];
@@ -106,7 +109,7 @@ export function buildWorld(scene) {
   buildAir(scene);
   const floodLevel = station.uFlood.value;
 
-  return function updateWorld(timeSeconds, darkness = 0) {
+  return function updateWorld(timeSeconds, darkness = 0, { power = 1, alarm = 0 } = {}) {
     const t = Number.isFinite(timeSeconds) ? timeSeconds : 0;
     const d = Number.isFinite(darkness) ? clamp(darkness, 0, 1) : 0;
     const dEase = d * (1.6 - 0.6 * d);
@@ -136,32 +139,34 @@ export function buildWorld(scene) {
       mountainMats[i].color.lerpColors(ATMOS.white, ATMOS.mountainNight[i], dEase);
     }
 
-    cabins.windowMat.color.lerpColors(ATMOS.windowDay, ATMOS.windowNight, d);
+    cabins.windowMat.color.lerpColors(ATMOS.windowDay, ATMOS.windowNight, d).multiplyScalar(lerp(0.03, 1, power));
     shadowMat.opacity = lerp(0.82, 0.94, d);
     cabins.radarPivot.rotation.y = t * 0.55;
 
     // One tired floodlight sags now and then. It dips slowly and never goes dark, so it cannot strobe.
     const failing = THREE.MathUtils.smoothstep(Math.sin(t * 0.37) * Math.sin(t * 0.113 + 1), 0.8, 0.92);
-    floodLevel[1] = 1 - failing * (0.3 + 0.2 * Math.sin(t * 6.1) * Math.sin(t * 2.3));
+    floodLevel.fill(power);
+    floodLevel[1] *= 1 - failing * (0.3 + 0.2 * Math.sin(t * 6.1) * Math.sin(t * 2.3));
     for (let i = 0; i < lights.floods.length; i++) {
       const light = lights.floods[i];
       light.intensity = (i < 2 ? lerp(19, 33, d) : lerp(14, 28, d)) * floodLevel[i];
       light.distance = lerp(28, 36, d);
-      light.color.lerpColors(ATMOS.floodDay, ATMOS.floodNight, d);
+      light.color.lerpColors(ATMOS.floodDay, ATMOS.floodNight, d).lerp(ATMOS.floodAlarm, alarm);
     }
 
     station.uTime.value = t;
-    station.uLampCol.value.lerpColors(ATMOS.lampDay, ATMOS.lampNight, d).multiplyScalar(1 + 0.04 * Math.sin(t * 7.3) + 0.025 * Math.sin(t * 19.1));
-    station.uFloodCol.value.lerpColors(ATMOS.poolDay, ATMOS.poolNight, d);
-    station.uPulse.value.set(Math.pow(0.5 + 0.5 * Math.sin(t * 3.1), 4), Math.pow(0.5 + 0.5 * Math.sin(t * 3.1 + 1.4), 4));
+    station.uLampCol.value.lerpColors(ATMOS.lampDay, ATMOS.lampNight, d).multiplyScalar(1 + 0.04 * Math.sin(t * 7.3) + 0.025 * Math.sin(t * 19.1)).multiplyScalar(power);
+    station.uFloodCol.value.lerpColors(ATMOS.poolDay, ATMOS.poolNight, d).lerp(ATMOS.poolAlarm, alarm * d);
+    // The beacon blinks on every second beat of the waltz.
+    station.uPulse.value.set(Math.pow(0.5 + 0.5 * Math.sin(t * 3.77), 4), Math.pow(0.5 + 0.5 * Math.sin(t * 3.77 + 1.4), 4)).multiplyScalar(power);
     station.uSky.value.lerpColors(ATMOS.skyDay, ATMOS.skyNight, dEase);
     station.uSunCol.value.lerpColors(ATMOS.glintDay, ATMOS.glintNight, dEase);
     station.uSunDir.value.copy(_worldSunDir);
     station.uSnowCol.value.lerpColors(ATMOS.snowDay, ATMOS.snowNight, dEase);
     station.uSnowfall.value = lerp(0.4, 1, d);
     station.uSpindrift.value = lerp(0.35, 0.6, d);
-    station.uBeamCol.value.lerpColors(ATMOS.beamDay, ATMOS.beamNight, d);
-    station.uBeam.value = lerp(0.1, 0.28, d);
+    station.uBeamCol.value.lerpColors(ATMOS.beamDay, ATMOS.beamNight, d).lerp(ATMOS.floodAlarm, alarm);
+    station.uBeam.value = lerp(0.1, 0.28, d) * power;
     station.uHalo.value = lerp(0.75, 1, d);
   };
 }

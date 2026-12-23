@@ -30,11 +30,25 @@ export class Career {
     if (count(best)) this.me.best = Math.max(this.me.best, best)
     this.friends = []
     this.squads = []
-    // Leaving for the title keeps this page's reconnect token. The host can
+    // Leaving for the title keeps this tab's seat. The host can
     // restore the same counters even after an intervening game elsewhere.
     this.runs = new Map()
     if (Array.isArray(saved?.friends)) this.remember(saved.friends)
     if (Array.isArray(saved?.squads)) for (const item of saved.squads) this.record(item)
+  }
+
+  /** The runs this tab has already earned from. A refresh keeps them, so a restored seat is not paid twice. */
+  counted() {
+    return [...this.runs].slice(-4)
+  }
+
+  resume(saved) {
+    if (!Array.isArray(saved)) return
+    for (const item of saved) {
+      const [run, last] = Array.isArray(item) ? item : []
+      if (typeof run !== 'string' || !last || ![last.kills, last.rescues, last.clears].every(count)) continue
+      this.runs.set(run, { kills: last.kills, rescues: last.rescues, clears: last.clears })
+    }
   }
 
   save() {

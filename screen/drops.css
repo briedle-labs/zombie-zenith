@@ -1,0 +1,12 @@
+/* The same colours as the lights in view/fx.js. */
+.mic { --drop: #ff5a4d; }
+.prime { --drop: #ffdc4a; }
+.oc { --drop: #ff9a4a; }
+.air { --drop: #9fc6ff; }
+.call { --drop: #35d9bb; }
+.mk.drop { color: var(--drop); }
+.mk.drop span { background: #1c0e20bf; color: var(--cream); padding: 3px 5px; border-radius: 2px; }
+.airtime { display: grid; justify-items: end; gap: 3px; font-size: 11px; letter-spacing: 0.16em; color: var(--cream); }
+.airtime i { display: block; width: 150px; height: 4px; background: rgba(20, 11, 25, 0.6); }
+.airtime s { display: block; height: 100%; margin-left: auto; background: var(--drop); }
+.airtime.held { opacity: 0.55; }

@@ -3,7 +3,7 @@
 # requires-python = ">=3.11"
 # dependencies = ["playwright==1.66.1", "psutil==7.2.2"]
 # ///
-"""Play the packaged Dead Air game in disposable Chrome profiles on Windows or a Linux cloud worker."""
+"""Play the packaged Zombie Zenith game in disposable Chrome profiles on Windows or a Linux cloud worker."""
 
 import argparse
 import ctypes
@@ -25,7 +25,7 @@ from threading import Thread
 
 import psutil
 from playwright.sync_api import Error as PlaywrightError
-from playwright.sync_api import Page, expect, sync_playwright
+from playwright.sync_api import Dialog, Page, expect, sync_playwright
 from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -51,6 +51,7 @@ PLAYERS = {
     "labfour": 4,
     "labdrop": 2,
     "wipe": 1,
+    "debrief": 1,
     "survival": 1,
     "settings": 1,
     "uplink": 1,
@@ -60,6 +61,7 @@ PLAYERS = {
     "friends": 2,
     "invite": 2,
     "rescue": 2,
+    "rejoin": 2,
 }
 
 # Headless Chrome can confine the real Windows cursor.
@@ -139,7 +141,7 @@ def playtest_slot() -> Generator[None, None, None]:
         raise ctypes.WinError(ctypes.get_last_error())
     try:
         if ctypes.get_last_error() == 183:
-            raise RuntimeError("Another Dead Air playtest is running. Retry after it exits.")
+            raise RuntimeError("Another Zombie Zenith playtest is running. Retry after it exits.")
         try:
             yield
         finally:
@@ -203,7 +205,7 @@ def title(page: Page) -> None:
         page.evaluate("Element.prototype.requestPointerLock.name === 'simulatedPointerLock'"),
         "Pointer safety check failed. Refusing input.",
     )
-    expect(page).to_have_title("DEAD AIR")
+    expect(page).to_have_title("ZOMBIE ZENITH")
     for control in ["#btnSolo", "#btnLab", "#btnHost", "#joinCode", "#joinForm button"]:
         page.locator(control).click(trial=True)
     try:
@@ -451,6 +453,14 @@ def room(pages: list[Page], proof: Proof, *, share_stats: bool = False) -> None:
         for player, name in zip(squad, names, strict=True):
             expect(player.locator("#waveSub")).to_have_text(re.compile(r"^[1-9]\d* LEFT$"))
             proof.see(player, f"deployed-{name}")
+        proof.log("All four stand still until the squad falls. Each card must fit with four players and four titles.")
+        for player, name in zip(squad, names, strict=True):
+            expect(player.locator("#over")).to_be_visible(timeout=limit(150000))
+            results_fit(player, len(squad))
+            proof.see(player, f"results-{name}")
+        cards = [player.locator("#board small").all_inner_texts() for player in squad]
+        require(all(card == cards[0] for card in cards), f"The players saw different titles: {cards}")
+        proof.log(f"All four saw the titles {cards[0]}")
         return
 
     score = first_kill(host, proof)
@@ -461,6 +471,8 @@ def room(pages: list[Page], proof: Proof, *, share_stats: bool = False) -> None:
     expect(guest.locator("#kills")).to_have_text("0 KILLS")
     proof.log(f"BRAVO received ${share} from SIERRA's kill")
     proof.see(guest, "guest-share")
+    if not share_stats:
+        one_more(host, guest, proof)
     proof.log("Host presses Escape and clicks End room")
     pause(host, "MENU")
     if share_stats:
@@ -485,6 +497,107 @@ def room(pages: list[Page], proof: Proof, *, share_stats: bool = False) -> None:
         expect(guest.locator("#friendsBody tr")).to_have_count(1)
         expect(guest.locator("#squadStats")).to_be_hidden()
         proof.see(guest, "private")
+
+
+def results_fit(page: Page, players: int) -> None:
+    """The card shows one title per player and needs no scrolling."""
+    rows = page.locator("#board small")
+    expect(rows).to_have_count(players)
+    for row in rows.all():
+        expect(row).to_have_text(re.compile(r"[A-Z]"))
+    spare = page.locator(".card.over").evaluate("el => el.clientHeight - el.scrollHeight")
+    require(spare >= 0, f"The results card is {-spare} pixels too tall")
+
+
+def one_more(host: Page, guest: Page, proof: Proof) -> None:
+    proof.log("Both stand still until the squad falls")
+    for page in (host, guest):
+        expect(page.locator("#over")).to_be_visible(timeout=limit(150000))
+        expect(page.locator("#overTitle")).to_have_text("WAVE 1")
+        expect(page.locator("#overLeft")).to_have_text(re.compile(r"^\d+ ZOMBIES? FROM CLEARING WAVE 1$"))
+        expect(page.locator("#overEnd")).to_have_text(re.compile(r"^AN? (WALKER|RUNNER|BRUTE) GOT (SIERRA|BRAVO)$"))
+        results_fit(page, 2)
+    for field in ("#overLeft", "#overEnd"):
+        require(host.locator(field).inner_text() == guest.locator(field).inner_text(), f"The two cards disagree in {field}")
+    titles = [page.locator("#board small").all_inner_texts() for page in (host, guest)]
+    require(titles[0] == titles[1], f"The two cards show different titles: {titles}")
+    votes, mine = host.locator("#overVotes"), guest.locator("#board tr").filter(has_text="BRAVO")
+    expect(votes).to_have_text("0 OF 1 WANT ONE MORE")
+    proof.see(host, "results")
+    proof.see(guest, "guest-results")
+
+    proof.log("BRAVO presses R, takes it back and presses R again")
+    hold(guest, 800)
+    for count, mark in ((1, "READY"), (0, ""), (1, "READY")):
+        guest.keyboard.press("r")
+        expect(votes).to_have_text(f"{count} OF 1 WANT ONE MORE")
+        expect(mine.locator(".mark")).to_have_text(mark)
+        expect(host.locator("#board tr").filter(has_text="BRAVO").locator(".mark")).to_have_text(mark)
+    expect(host.locator("#over")).to_be_visible()
+    proof.log("SIERRA picks Uplink, and BRAVO sees the choice move")
+    host.locator("[data-next=uplink]").click()
+    expect(guest.locator("[data-next=uplink]")).to_have_attribute("aria-checked", "true")
+    expect(guest.locator("[data-next=uplink]")).to_be_disabled()
+    proof.see(guest, "ready")
+    room_code = host.locator("#roomCode").inner_text()
+    proof.log("SIERRA presses R. Both are ready, so Uplink starts and BRAVO never sees Deploy.")
+    host.keyboard.press("r")
+    for page in (host, guest):
+        expect(page.locator("#waveSub")).to_have_text(re.compile(r"^ON AIR IN [2-4]$"))
+        playing(page, proof)
+        expect(page.locator("#over")).to_be_hidden()
+        expect(page.locator("#objText")).to_contain_text("UPLINK")
+        expect(page.locator("#roomCode")).to_have_text(room_code)
+        expect(page.locator("#roomInfo")).to_have_text("2 OPERATORS")
+    proof.see(guest, "next-run")
+    expect(host.locator("#waveSub")).to_have_text(re.compile(r"\d+ LEFT"), timeout=limit(8000))
+
+
+# Turn the mouse toward the red mark that shows where a hit came from, as a player would.
+TURN_TO_HITS = """() => {
+    const marks = [...document.querySelector('#dirs').children], before = marks.map(() => 0);
+    requestAnimationFrame(function look() {
+        marks.forEach((mark, i) => {
+            const shown = Number(mark.style.opacity);
+            if (shown > before[i]) {
+                let turn = parseFloat(mark.style.transform.slice(7)) / 0.0022;
+                for (; Math.abs(turn) > 1; turn -= Math.sign(turn) * Math.min(200, Math.abs(turn)))
+                    window.dispatchEvent(new MouseEvent('mousemove', {movementX: Math.sign(turn) * Math.min(200, Math.abs(turn))}));
+            }
+            before[i] = shown;
+        });
+        if (!window.stopTurning) requestAnimationFrame(look);
+    });
+}"""
+
+
+def debrief(page: Page, proof: Proof) -> None:
+    page.locator("#btnSolo").click()
+    playing(page, proof)
+    expect(page.locator("#waveSub")).to_have_text(re.compile(r"\d+ LEFT"))
+    cash = page.locator("#cash")
+    held = lambda: int(cash.inner_text().replace("$", "").replace(",", ""))
+    proof.log("Fire ahead, turning toward each hit, until there is enough cash for an upgrade. Then stand still and lose.")
+    page.mouse.down()
+    page.evaluate(TURN_TO_HITS)
+    deadline = time.monotonic() + limit(60)
+    while held() < 400:
+        require(time.monotonic() < deadline and not page.locator("#over").is_visible(), "Fell before earning $400")
+        page.wait_for_timeout(50)
+    page.mouse.up()
+    page.evaluate("window.stopTurning = true")
+    proof.log(f"Holding {cash.inner_text()}")
+    expect(page.locator("#over")).to_be_visible(timeout=limit(150000))
+    expect(page.locator("#overTip")).to_have_text(f"You died holding ${held():,}. Press 1–6 to spend it, even mid-wave.")
+    expect(page.locator("#nextRun")).to_be_hidden()
+    results_fit(page, 1)
+    proof.see(page, "advice")
+    hold(page, 800)
+    proof.log("Press R. A solo run restarts at once.")
+    page.keyboard.press("r")
+    playing(page, proof)
+    expect(page.locator("#kills")).to_have_text("0 KILLS")
+    expect(cash).to_have_text("$0")
 
 
 def survival(page: Page, proof: Proof) -> None:
@@ -1182,6 +1295,109 @@ def second_wind(page: Page, proof: Proof) -> None:
     title(page)
 
 
+def rejoin(pages: list[Page], proof: Proof) -> None:
+    host, guest = pages
+    for player, name in ((host, "SIERRA"), (guest, "BRAVO")):
+        player.locator("#callsign").fill(name)
+        player.locator("#callsign").blur()
+    host.locator("#btnHost").click()
+    code = host.locator("#codeText")
+    expect(code).to_have_text(re.compile("^[A-Z0-9]{4}$"), timeout=limit(20000))
+    link = "https://dead-air-game.pages.dev/#" + code.inner_text()
+    proof.log("BRAVO pastes a whole invite link into the code box")
+    field = guest.get_by_label("Room code")
+    field.fill(link)
+    expect(field).to_have_value(code.inner_text())
+    field.press("Enter")
+    expect(host.locator("#roster li")).to_have_count(2, timeout=limit(20000))
+    host.locator("#btnStart").click()
+    playing(host, proof)
+    guest.get_by_role("button", name="Deploy").click(timeout=limit(15000))
+    playing(guest, proof)
+    first_kill(host, proof)
+    expect(guest.locator("#cash")).to_have_text(re.compile(r"^\$[1-9]\d*$"))
+    proof.log("BRAVO sweeps the yard with fire until a shot scores")
+    guest.mouse.down(button="right")
+    guest.mouse.down()
+    deadline = time.monotonic() + limit(10)
+    turn = 0
+    while guest.locator("#score").inner_text() == "0":
+        require(time.monotonic() < deadline, "BRAVO never hit anything")
+        turn += 1
+        guest.mouse.move(400 + 50 * (turn % 4) * (1 if turn % 8 < 4 else -1), 250)
+        hold(host, 250)
+    guest.mouse.up()
+    guest.mouse.up(button="right")
+    # Let the last shots reach the host and its answer come back.
+    hold(host, 500)
+    hold(guest, 500)
+
+    def owned() -> list[str]:
+        return [guest.locator(field).inner_text() for field in ("#cash", "#score", "#kills")]
+
+    before = owned()
+    proof.see(guest, "before-refresh")
+    proof.log(f"BRAVO has cash, score and kills {before} and refreshes. Chrome must ask first.")
+    asked: list[str] = []
+
+    def answer(dialog: Dialog) -> None:
+        asked.append(dialog.type)
+        dialog.accept()
+
+    guest.on("dialog", answer)
+    guest.reload()
+    require(asked == ["beforeunload"], f"Expected one question before leaving, got {asked}")
+    title(guest)
+    guest.locator("#callsign").fill("BRAVO-2")
+    guest.locator("#callsign").blur()
+    guest.get_by_label("Room code").fill(code.inner_text())
+    guest.get_by_label("Room code").press("Enter")
+    expect(guest.locator("#hud")).to_be_visible(timeout=limit(20000))
+    expect(guest.locator("#cash")).to_have_text(before[0])
+    require(owned() == before, f"The refresh changed {before} to {owned()}")
+    expect(host.locator("#roomInfo")).to_have_text("2 OPERATORS")
+    expect(host.locator("#team")).to_contain_text("BRAVO-2")
+    proof.see(guest, "rejoined")
+    proof.log(f"BRAVO-2 is back with {owned()}")
+
+    proof.log("A duplicate of BRAVO's tab joins the same room as a third player")
+    with guest.expect_popup() as opened:
+        guest.evaluate("() => { window.open(location.href) }")
+    copy = opened.value
+    copy.wait_for_load_state()
+    require(bool(copy.evaluate("sessionStorage.length")), "The new tab must start with a copy of the first tab's storage")
+    copy.get_by_label("Room code").fill(code.inner_text())
+    copy.get_by_label("Room code").press("Enter")
+    expect(host.locator("#roomInfo")).to_have_text("3 OPERATORS", timeout=limit(20000))
+    expect(guest.locator("#lost")).to_be_hidden()
+    proof.see(host, "three")
+    copy.close()
+
+    proof.log("In a practice room with cash, BRAVO buys DRUM MAG and refreshes. A new seat would have the cash back and no upgrade.")
+    pause(host, "MENU")
+    host.locator("#btnQuit").click()
+    guest.locator("#btnLostQuit").click()
+    room_code, _ = join_lab(pages, proof, "DA1-D0EV-1RPN-FQ2T-TECH-BJ049")
+    host.locator("#btnStart").click()
+    playing(host, proof)
+    deploy_guest(guest, proof)
+    # Keys do nothing until the host has heard that everyone deployed.
+    expect(guest.locator("#waveSub")).to_have_text("1 LEFT")
+    expect(guest.locator("#cash")).to_have_text("$2,000")
+    guest.keyboard.press("2")
+    expect(guest.locator("#cash")).to_have_text("$1,300")
+    expect(guest.locator("#mag")).to_have_text("56")
+    guest.reload()
+    title(guest)
+    guest.get_by_label("Room code").fill(room_code)
+    guest.get_by_label("Room code").press("Enter")
+    expect(guest.locator("#hud")).to_be_visible(timeout=limit(20000))
+    expect(guest.locator("#cash")).to_have_text("$1,300")
+    expect(guest.locator("#mag")).to_have_text("56")
+    proof.see(guest, "gear")
+    proof.log("PASS The refresh kept the name, gear, cash and score, and a second tab got its own seat.")
+
+
 def rescue(pages: list[Page], proof: Proof) -> None:
     host, guest = pages
     second_wind(host, proof)
@@ -1358,6 +1574,8 @@ def run(journey: str, game: Path, proof: Proof, invert: bool, address: str) -> N
                 departure_lab(pages, proof)
             elif journey == "wipe":
                 wipe_camera(pages[0], proof)
+            elif journey == "debrief":
+                debrief(pages[0], proof)
             elif journey == "survival":
                 survival(pages[0], proof)
             elif journey == "settings":
@@ -1366,6 +1584,8 @@ def run(journey: str, game: Path, proof: Proof, invert: bool, address: str) -> N
                 uplink(pages[0], proof)
             elif journey == "career":
                 career(pages[0], proof)
+            elif journey == "rejoin":
+                rejoin(pages, proof)
             elif journey == "rescue":
                 rescue(pages, proof)
             elif journey == "invite":

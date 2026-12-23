@@ -1,3 +1,5 @@
+import { WEAPONS } from './rules.js'
+
 // What a new player needs to know, most urgent first. A lesson shows until the player has done it once, then never again.
 export const LESSONS = [
   {
@@ -7,6 +9,14 @@ export const LESSONS = [
     text: () => 'Getting swarmed? Hold <b>Shift</b> and run',
     when: s => s.up && s.hp < 60 && s.nearest < 6,
     done: s => s.sprinting,
+  },
+  {
+    id: 'pack',
+    urgent: true,
+    text: () => 'It lands where you were heading. <b>Turn back.</b>',
+    when: s => s.pack && !s.resting,
+    // Told until they get through one.
+    done: s => s.pack && s.resting,
   },
   {
     id: 'fire',
@@ -26,6 +36,18 @@ export const LESSONS = [
     when: s => s.resting && s.affordable > 0,
     // Once is luck. Spending every break is what keeps a run alive.
     done: s => s.buys > 1,
+  },
+  {
+    id: 'gun',
+    text: () => 'Hold <b>E</b> at a <b>lit gun sign</b> to buy a second gun',
+    when: s => s.resting && s.lockers && s.cash >= WEAPONS[1].cost,
+    done: s => s.gun > 0,
+  },
+  {
+    id: 'swap',
+    text: () => 'Your second gun runs out · <b>Q</b> swaps to the carbine',
+    when: s => s.held > 0,
+    done: s => s.gun > 0 && !s.held,
   },
   {
     id: 'ring',

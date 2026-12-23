@@ -6,4 +6,4 @@
 - **F2 Refuse a fifth player:** after **Join**, compare `fifth-ready` and `fifth-result`. **That room is full (4 players).** appears at the usable title. A **Signal Lost** overlay is a failure even if it shows the right reason. The four rosters stay intact.
 - **F3 Deploy:** each `deployed` screenshot shows the same room, four operators and three teammates.
 
-A refusal before the fourth player joins does not verify the limit. A connection timeout or dropped lobby is a failure.
+A refusal before the fourth player joins does not verify the limit. A connection timeout or dropped lobby is a failure. The drive ends by letting all four players fall. Every `results` card must fit without scrolling and show the same four titles.

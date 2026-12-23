@@ -8,6 +8,13 @@ export function invitedRoom(hash) {
   return CODE.test(code) ? code : ''
 }
 
+/** What a player typed or pasted into the code box. A whole invite link gives its room, and any other link gives nothing. */
+export function typedRoom(text) {
+  const linked = /#([a-z0-9]{4})\b/i.exec(text)
+  if (linked) return linked[1].toUpperCase()
+  return text.includes('//') ? '' : text.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4)
+}
+
 /** Friends can only open a link to a copy on the web. A copy opened from a folder shares the room code instead. */
 export function inviteLink(href, code) {
   const url = new URL(href)

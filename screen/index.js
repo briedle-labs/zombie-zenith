@@ -8,4 +8,7 @@
  *   reset(g)       a run starts or the player leaves. g.W can be null
  *   warm()         objects to draw once behind the title, so play never waits for them
  */
-export {}
+export * as drops from './drops.js'
+export * as lockers from './lockers.js'
+export * as mast from './mast.js'
+export * as pack from './pack.js'

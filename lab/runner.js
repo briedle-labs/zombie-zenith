@@ -1,10 +1,11 @@
 import { createCombat, newPlayer, newWorld } from '../combat.js'
 import { decodeSetup, setup } from '../lab.js'
-import { createBody, nearestSpot, refit, stepBody, syncBody } from '../operator.js'
+import * as PARTS from '../parts/index.js'
+import { arm, createBody, nearestSpot, refit, stepBody, syncBody } from '../operator.js'
 import { makeAgent, seats } from './agents.js'
 import { TICK, runcard, scorecard } from './result.js'
 
-const buttons = new Set(['fire', 'aim', 'reload', 'revive', 'sprint'])
+const buttons = new Set(['fire', 'aim', 'reload', 'revive', 'sprint', 'swap'])
 
 function controls(value, slot, tick) {
   const invalid = field => { throw new Error(`Player ${slot + 1}, tick ${tick}: invalid ${field}`) }
@@ -26,10 +27,10 @@ function controls(value, slot, tick) {
   return value
 }
 
-function observe(world, body, tick) {
+function observe(world, body, tick, without) {
   const p = world.players.get(body.id)
-  const { id, slot, hp, state, up, cash, oc, windBought } = p
-  const { x, z, yaw, pitch, eye, mag, reload, kick, ads } = body
+  const { id, slot, hp, state, up, cash, oc, windBought, winds } = p
+  const { x, z, yaw, pitch, eye, mag, reload, kick, ads, gun, held, spare, reserve } = body
   const allies = [], enemies = [], crates = []
   for (const a of world.players.values()) {
     if (a !== p) allies.push({ id: a.id, slot: a.slot, x: a.x, z: a.z, hp: a.hp, state: a.state, bleed: a.bleed })
@@ -40,9 +41,10 @@ function observe(world, body, tick) {
   for (const c of world.crates.values()) crates.push({ ...c })
   return {
     tick, time: tick * TICK, phase: world.phase, wave: world.lab?.wave ?? world.wave, left: world.left,
-    me: { id, slot, x, z, yaw, pitch, eye, hp, state, up: up.slice(), windBought, cash, oc, mag, reload, kick, ads },
+    me: { id, slot, x, z, yaw, pitch, eye, hp, state, up: up.slice(), windBought, winds, cash, oc, mag, reload, kick, ads, gun, held, spare, reserve },
     allies, enemies, crates, zone: world.zone && { ...world.zone },
     spot: nearestSpot(world, p, body),
+    errands: Object.entries(PARTS).flatMap(([name, part]) => (without.includes(name) ? [] : part.errands?.(world, p) ?? [])),
   }
 }
 
@@ -59,8 +61,11 @@ export function start(input = {}, options = {}) {
   return simulate(newWorld(lab.mode, lab), { ...options, players, profile, maxTicks, seed: lab.seed, card: scorecard })
 }
 
-/** Play Survival or Uplink from wave 1 until the squad falls or clears `waves`. The seed fixes the encounters. */
-export function startRun({ seed = 0, mode = 'survival', waves = 30, ...options } = {}) {
+/**
+ * Play Survival or Uplink from wave 1 until the squad falls or clears `waves`. The seed fixes the encounters.
+ * `drops: false` and `lockers: false` leave that part out, so `balance.js` can measure what it is worth.
+ */
+export function startRun({ seed = 0, mode = 'survival', waves = 30, drops = true, lockers = true, ...options } = {}) {
   const { agents, profile = 'steady', players = agents?.length ?? (Array.isArray(profile) ? profile.length : 1), maxTicks = 60 * 60 * 60 } = options
   if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) throw new RangeError('Choose a seed from 0 to 4294967295')
   if (mode !== 'survival' && mode !== 'uplink') throw new Error('Choose survival or uplink')
@@ -68,14 +73,15 @@ export function startRun({ seed = 0, mode = 'survival', waves = 30, ...options }
   if (!Number.isInteger(players) || players < 1 || players > 4) throw new RangeError('Choose 1 to 4 players')
   const bought = []
   const world = newWorld(mode)
+  const without = [...(drops ? [] : ['drops']), ...(lockers ? [] : ['lockers'])]
   return simulate(world, {
-    ...options, players, profile, maxTicks, seed,
+    ...options, players, profile, maxTicks, seed, without,
     finished: () => world.wave === waves && world.phase === 'break',
     emit(ev) {
       if (ev.k === 'buy') bought.push({ wave: world.wave, slot: ev.p - 1, item: ev.u, level: ev.lvl })
       options.emit?.(ev)
     },
-    card: (w, ticks) => ({ ...runcard(w, ticks, seed), bought }),
+    card: (w, ticks, money) => ({ ...runcard(w, ticks, seed), ...money, bought }),
   })
 }
 
@@ -85,11 +91,14 @@ export function playRun(options) {
   return game.result()
 }
 
-function simulate(world, { agents, players, profile, maxTicks, seed, emit, onFire, card, finished = () => false }) {
+function simulate(world, { agents, players, profile, maxTicks, seed, emit, onFire, card, without = [], finished = () => false }) {
   function event(ev) {
     if (ev.k === 'buy') {
       const p = world.players.get(ev.p)
       refit(bodies[p.slot], p.up)
+    } else if (ev.k === 'gun') {
+      const p = world.players.get(ev.p)
+      arm(bodies[p.slot], p.up, ev.gun)
     } else if (ev.k === 'respawn') {
       for (const p of squad) {
         if (ev.spawns[p.id]) refit(bodies[p.slot], p.up, ev.spawns[p.id])
@@ -97,16 +106,17 @@ function simulate(world, { agents, players, profile, maxTicks, seed, emit, onFir
     }
     emit?.(ev)
   }
-  const combat = createCombat(world, { emit: event, seed })
+  const combat = createCombat(world, { emit: event, seed, without })
   const squad = Array.from({ length: players }, (_, slot) => newPlayer(slot + 1, `BOT-0${slot + 1}`, slot))
   for (const p of squad) world.players.set(p.id, p)
   combat.begin()
   const bodies = squad.map(p => createBody(p, seed))
+  const purses = squad.map(p => p.cash)
   const crew = seats(profile, players)
   const policies = agents ?? squad.map(p => makeAgent(crew[p.slot], seed, p.slot))
-  let tick = 0
+  let tick = 0, earned = 0, firstDown = null
   const done = () => tick >= maxTicks || world.phase === 'over' || finished()
-  const view = slot => observe(world, bodies[slot], tick)
+  const view = slot => observe(world, bodies[slot], tick, without)
 
   function step(inputs) {
     if (done()) return
@@ -128,10 +138,15 @@ function simulate(world, { agents, players, profile, maxTicks, seed, emit, onFir
       p.hits = body.hits
       if (event.shot || event.reload) onFire?.(p, body, event)
       if (event.shot) {
-        for (const h of event.shot.hits) combat.damageZombie(h.zombie.id, h.dmg, h.head, p.id)
+        for (const h of event.shot.hits) combat.damageZombie(h.zombie.id, h.dmg, h.head, p.id, h.stun)
       }
     }
     combat.stepWorld(TICK)
+    for (const [i, p] of squad.entries()) {
+      earned += Math.max(0, p.cash - purses[i])
+      purses[i] = p.cash
+      if (p.downs) firstDown ??= world.wave
+    }
     tick++
   }
   return {
@@ -140,7 +155,7 @@ function simulate(world, { agents, players, profile, maxTicks, seed, emit, onFir
     get done() { return done() },
     result() {
       if (!done()) throw new Error('Finish the attempt before reading the scorecard')
-      return card(world, tick)
+      return card(world, tick, { earned, unspent: squad.reduce((sum, p) => sum + p.cash, 0), firstDown })
     },
   }
 }

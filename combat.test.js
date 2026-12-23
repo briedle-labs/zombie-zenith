@@ -2,7 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { SHELTER, newWorld, newPlayer, createCombat, departed } from './combat.js'
 import { setup } from './lab.js'
-import { LIMBER, SLOTS, STAGED, TYPES, upgradeInfo, waveRecipe } from './rules.js'
+import { createBody, stepBody, syncBody } from './operator.js'
+import { tide } from './parts/tide.js'
+import { LIMBER, P_RADIUS, SLOTS, STAGED, TYPES, Z_RADIUS, upgradeInfo, waveRecipe } from './rules.js'
 
 const STEP = 1 / 60
 
@@ -60,7 +62,7 @@ test('Survival opens on two staged targets, pays for the clear and calls wave tw
   assert.deepEqual([ann.clears, bo.clears, bo.state, bo.hp], [1, 1, 'up', 100])
   assert.equal(events.find(e => e.k === 'clear').bonus, 40)
   assert.ok(events.some(e => e.k === 'respawn' && e.spawns[2]))
-  assert.ok([...W.crates.values()].some(c => c.kind === 'oc'))
+  assert.ok([...W.crates.values()].every(c => c.kind === 'med'))
   until(fight, () => W.wave === 2)
   assert.equal(W.phase, 'wave')
 })
@@ -483,7 +485,7 @@ test('each player can buy one Second Wind per wave, and clearing the wave restoc
   until(fight, () => W.phase === 'break', () => { protect(fight); killAll(fight) })
   ann.cash = 9000
   fight.buyUpgrade(ann, 5)
-  assert.deepEqual([ann.up[5], ann.cash], [1, 7500])
+  assert.deepEqual([ann.up[5], ann.cash], [1, 6500])
   fight.begin()
   ann.cash = 9000
   fight.buyUpgrade(ann, 5)
@@ -513,5 +515,25 @@ test('every wave after 25 is harder than the one before, without end', () => {
       const [was, now] = [waveRecipe(n - 1, players), waveRecipe(n, players)]
       for (const key of ['hpMul', 'speedMul', 'dmgMul']) assert.ok(now[key] > was[key], `${key} stalled at wave ${n}`)
     }
+  }
+})
+
+test('nothing that attacks you ends up standing inside you', () => {
+  for (const type of ['walker', 'runner', 'brute']) for (const wave of [2, 8, 12, 25]) {
+    const fight = open(newWorld('survival')), T = TYPES[type]
+    const { W } = fight
+    const [p] = W.players.values(), body = createBody(p, 1)
+    Object.assign(W, { wave, phase: 'wave', rec: tide(waveRecipe(wave, 1), wave, 1), queue: [] })
+    W.zombies.set(1, { id: 1, n: 0, type, x: p.x, z: p.z - 5, hp: 100, st: 'walk', t: 0, atkCd: 0, vx: 0, vz: 0, stun: 0, yaw: 0, speed: T.speed * W.rec.speedMul * 1.1 })
+    let closest = Infinity
+    for (let i = 0; i < 60 * 8; i++) {
+      stepBody(W, body, {}, STEP)
+      syncBody(p, body)
+      fight.stepWorld(STEP)
+      p.hp = 100
+      for (const z of W.zombies.values()) closest = Math.min(closest, Math.hypot(z.x - p.x, z.z - p.z))
+    }
+    assert.ok(p.damageTaken > 0, `a ${type} on wave ${wave} never hit`)
+    assert.ok(closest > P_RADIUS + Z_RADIUS * T.scale - 0.01, `a ${type} on wave ${wave} came within ${closest.toFixed(2)} m`)
   }
 })

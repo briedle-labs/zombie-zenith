@@ -32,7 +32,29 @@ export const sounds = { gate: kit => kit.tone(kit.out(), kit.now(), 0.3, { freq:
 export const keys = [{ code: 'KeyF', cap: 'F', does: 'mark', press: g => g.act('mark', g.me.yaw) }]
 ```
 
-`g.act(name, value)` reaches `acts[name](p, value)` in a rule piece, for guests too. Check `value`: a guest can send anything.
+`g.act(name, value)` reaches `acts[name](p, value)` in a rule piece, for guests too. Check `value`: a guest can send anything. For the results screen use `overActs` instead.
+
+## A sound
+
+`kit` in `sounds` is the workshop from `sound.js`. `spatial(x, z)` on `g` gives the `place` a sound comes from.
+
+```js
+export const sounds = {
+  hiss(kit, place) {
+    const o = kit.outside(place, { gain: 0.8, round: true })   // behind, distance and echo are handled
+    kit.take(o, kit.now(), 'runner-1', { rate: kit.rnd(1.1, 1.2) })
+    kit.tone(o, kit.now(), 0.2, { freq: 90, to: 40, gain: 0.6 })
+    kit.duck(3, 0.2)                                            // wind and music dip by 3 dB
+  },
+}
+```
+
+- `outside` is for the yard. `round: true` places it all the way round the head, for things that can kill you. `out` is for the player's own hands and menus. `inside` is for their body. `station` is the tower's loudspeaker, for news the whole squad gets.
+- `voice(type, place, when, id)` speaks in a zombie's voice. Add a new enemy with `kit.voices.leaper = { takes, rate, gain, colour, bright }`.
+- `sfx.leaperCoil`, `leaperShriek` and `leaperLand`, and `sfx.linemanStep`, `linemanRoar`, `linemanAim` and `linemanCrash` are ready to use.
+- Put the sounds themselves in `feature-sounds.js`, so `tools/hear-dead-air.py` can play them. Add `--only` and `--without` to check that one still stands clear in `wave20`.
+- A gun is a recipe in `gun-sounds.js`. Play it with `sfx.shot(power, kind)` and `sfx.remoteShot(place, kind)`.
+- Recordings need a CC0 page and a row in [sounds.md](sounds.md). Listen with `tools/hear-dead-air.py`.
 
 ## Keys
 
@@ -59,9 +81,10 @@ export const keys = [{ code: 'KeyF', cap: 'F', does: 'mark', press: g => g.act('
 8. **New meshes stall** the first time they appear. Return them from `warm()`.
 9. **The arena is shared** by every fight in the process, so a gate that changes `arena.js` opens in all of them.
 10. **A perk is not a seventh `UPGRADES` entry.** Setup codes, bots and the Lab screen expect six.
-11. **`game.js` mistakes only show in a browser.** `npm test` never loads it.
+11. **`game.js` mistakes in drawing and sound only show in a browser.** `rooms.test.js` runs `game.js` with one worker per player on a fake page. It covers menus, rooms and results. Drawing and sound are replaced by a stand-in that accepts anything. If your piece calls a page method the fake lacks, add it to `tools/page/dom.mjs`.
+12. **A refreshed player starts with an empty page.** The host keeps their seat, gear and score. `welcome` hands back upgrades and the bought gun, with full ammo. Anything else a guest must remember goes in the snapshot, `welcome` or `sessionStorage`.
 
-Raise `PROTOCOL` in `wire.js` when an older build could no longer read a snapshot or message.
+Raise `PROTOCOL` in `wire.js` when an older build could no longer read a snapshot or message. Host and guest both check it and say who must refresh.
 
 ## Files that collide
 
@@ -74,6 +97,6 @@ Raise `PROTOCOL` in `wire.js` when an older build could no longer read a snapsho
 | Fence or gates | `combat.js` edgeSpawn and stepZombies, `arena.js` and its callers, `art/station.js` |
 | Drops | `parts/supplies.js`, `view/fx.js`, `lab/agents.js` |
 | Rooms | `game.js` onHostMessage and onClientMessage, `net.js` |
-| Results and title | `game.js` showOver and setScreen, `index.html` |
+| Results and title | `screen/results.js`, `game.js` showOver, updateOver and setScreen, `index.html` |
 
 Before you finish, run `npm test`, `node lab/golden.js` to prove existing fights are unchanged, and the [playtests](../.claude/skills/verify-dead-air/SKILL.md).

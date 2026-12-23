@@ -8,3 +8,6 @@
 - **R4 Published copy:** after `npm run share`, `drive invite --url https://dead-air-game.pages.dev/`.
 
 A copy opened from a file has no **Copy invite link** button. An offline host can offer solo play. Only a real code and both peers in the same run count. Esc opens a menu while the co-op wave keeps running.
+
+- **Go again:** `drive room` also lets both players fall. BRAVO presses **R**, takes it back and presses it again while SIERRA's count follows. SIERRA then picks Uplink, and both must land there in the same room without BRAVO needing **Deploy**.
+- **Refresh mid-run:** in `drive rejoin`, Chrome must ask before leaving. BRAVO returns under a new callsign with the same cash, score and kills. A duplicated tab joins as a third player. In a practice room, a bought DRUM MAG keeps its 56 rounds.

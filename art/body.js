@@ -274,6 +274,8 @@ float grime = vBody[3].y;
 float gore = max(wound(vBody[0], grit), max(wound(vBody[1], grit), wound(vBody[2], grit))) * step(vKind.x, .5);
 diffuseColor.rgb *= vBody[3].z * mix(1., .66 + .62 * grit, grime);
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.105, .006, .008), gore);`)
+      // Your torch is made to reach across the yard. Within arm's length it would burn a coat to plain yellow.
+      .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('getSpotLightInfo( spotLight, geometryPosition, directLight );', '$&\ndirectLight.color *= min( 1.0, 3.6 / max( directLight.color.r, 1e-3 ) );'))
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
 roughnessFactor = mix(roughnessFactor, .42, max(gore, vKind.y * smoothstep(.2, .6, grit)));`)
       .replace('#include <opaque_fragment>', `float edge = 1. - abs(dot(normal, normalize(vViewPosition)));

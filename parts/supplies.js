@@ -47,14 +47,12 @@ export function create(W, { emit, draws, between }) {
     killed(z) {
       if (draws('drop', z.n)() < 0.05) spawnCrate('med', null, [z.x, z.z])
     },
-    cleared() {
-      spawnCrate('oc', draws('clear bonus'))
-    },
     step(dt, up) {
       W.crateT -= dt
       if (W.crateT <= 0) {
         const n = W.supplies++
-        spawnCrate(draws('supply', n)() < 0.35 ? 'oc' : 'med', draws('supply place', n))
+        // In a run, orange means a drop for the whole squad. Saved Lab challenges keep the mix they were made with.
+        spawnCrate(W.lab && draws('supply', n)() < 0.35 ? 'oc' : 'med', draws('supply place', n))
         W.crateT = between(15, 22, draws('supply wait', n))
       }
       for (const c of [...W.crates.values()]) {

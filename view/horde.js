@@ -141,7 +141,9 @@ export function updateHorde(W, dt, groan) {
     root.rotation.y = z.ryaw
     v.blowT += dt
     v.strike = z.st !== 'atk' ? -1 : v.strike < 0 ? 0 : v.strike + dt
-    v.zombie.pose(dt, Math.min(Math.hypot(mx, mz), 9 * dt) / T.scale, z.st === 'walk', v.strike, z.st === 'rise' ? clamp(z.t / RISE, 0, 1) : 1, -sunk)
+    v.zombie.pose(dt, Math.min(Math.hypot(mx, mz), 9 * dt) / T.scale, z.st === 'walk', v.strike, z.st === 'rise' ? clamp(z.t / RISE, 0, 1) : 1, -sunk, z.st)
+    // In the air it leaves its shadow on the snow.
+    v.shadow.position.y = 0.015 - Math.max(0, sunk)
     if (!v.groaned && z.st === 'rise') {
       v.groaned = true
       groan(z, T)

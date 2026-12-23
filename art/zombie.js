@@ -65,6 +65,7 @@ const BUILDS = {
     skull: 0.92,
   },
 };
+BUILDS.leaper = { ...BUILDS.runner, arm: [0.041, 0.035, 0.039, 0.028], hand: 1.6 };
 
 // Everyone here worked at the station, camped below it or came up to look for someone.
 const LOOKS = {
@@ -82,6 +83,10 @@ const LOOKS = {
     { skin: 0x7b7182, eye: 0xff4a1c, pants: 0x4a4636, shirt: 0x4a4636, boot: 0x1c191c, sleeves: [2, 2], bib: 1.2, braces: 0x33301f },
     { skin: 0x6f7770, eye: 0xff4a1c, pants: 0x3a2f35, shirt: 0x6b3226, boot: 0x1f1b1a, sleeves: [2, 1.2], bib: 1.12, gut: 1 },
   ],
+  leaper: [
+    { skin: 0xa9bcc4, eye: 0x9fe9ff, pants: 0x23262e, shirt: 0x8f979c, sleeves: [2, 2], bib: 1.16, hat: 'hood', hatCol: 0xb9c3c6, cuffs: 0.26 },
+    { skin: 0xb6c4c8, eye: 0x9fe9ff, pants: 0x2e3138, sleeves: [2, 2], bare: 1, hat: 'scalped', cuffs: 0.34 },
+  ],
 };
 
 function headOn(m, { rest, skull: s }, look, kind) {
@@ -91,6 +96,7 @@ function headOn(m, { rest, skull: s }, look, kind) {
   const lean = kind === 'runner' ? 1.35 : 1;
   const jowl = kind === 'brute' ? 1.45 : 1;
   const hairy = look.hat === 'hair' || look.hat === 'mane';
+  const ghost = m.glow, wide = kind === 'leaper' ? 1.45 : 1;
   const cranium = lump(0.1 * s, at(0, 0.036, -0.016), { sx: 0.87, sz: 1.06 });
   const field = melt(
     cranium,
@@ -145,8 +151,8 @@ function headOn(m, { rest, skull: s }, look, kind) {
     if (t % 3) tooth(x * 0.9, -0.103, z - 0.006, -0.013 - 0.006 * speck(t, 3), 0.0058, J.jaw);
   }
   m.glow = 1;
-  for (const side of SIDES) m.ball(melt(lump((m.detail < 1 ? 0.033 : 0.0122) * s, at(side * 0.036, -0.002, 0.082), { sy: 0.78 })), at(side * 0.036, -0.002, 0.082), 6, 8, { bind: J.head, paint(c) { c.set(look.eye); } });
-  m.glow = 0;
+  for (const side of SIDES) m.ball(melt(lump((m.detail < 1 ? 0.033 : 0.0122) * s * wide, at(side * 0.036, -0.002, 0.082), { sy: 0.78 })), at(side * 0.036, -0.002, 0.082), 6, 8, { bind: J.head, paint(c) { c.set(look.eye); } });
+  m.glow = ghost;
 
   const crown = melt(cranium, lump(0.05 * s, at(0, 0.0, 0.04)));
   const hat = new THREE.Color(look.hatCol);
@@ -367,6 +373,8 @@ export function zombieBodies() {
     _bodies[kind] = LOOKS[kind].map(look => {
       const sculpt = detail => {
         const m = new Mold(detail);
+        // A Leaper is the one to shoot first, so its skin shows pale where the others are only shapes in the dark.
+        m.glow = kind === 'leaper' ? 0.16 : 0;
         torsoOn(m, build, look, kind);
         headOn(m, build, look, kind);
         for (let i = 0; i < 2; i++) {
@@ -387,12 +395,22 @@ const GAITS = {
   runner: { stride: [0.9, 0.36], duty: 0.33, lift: 0.3, hip: -0.13, bob: -0.045, sway: 0.015, lean: 0.62, roll: 0.05, twist: 0.34, loll: 0.1, lame: 0, spread: 0.8 },
   brute: { stride: [0.75, 0.34], duty: 0.6, lift: 0.12, hip: -0.06, bob: 0.03, sway: 0.075, lean: 0.2, roll: 0.13, twist: 0.2, loll: 0.06, lame: 0, spread: 1.15 },
 };
+GAITS.leaper = { ...GAITS.runner, lean: 0.72 };
 // Hand positions from the shoulder: [out, up, forward].
 const ARMS = {
   walker: { wind: [0.09, 0.2, 0.26], hit: [-0.09, -0.1, 0.55] },
   runner: { wind: [0.2, 0.24, 0.02], hit: [-0.17, -0.16, 0.6] },
   brute: { wind: [-0.1, 0.46, 0.12], hit: [-0.13, -0.36, 0.44] },
 };
+ARMS.leaper = ARMS.runner;
+// How a Leaper holds itself: spine, hips and head pitch, jaw, where the head sits, how far the feet trail, then the hands.
+// The coiling and flying heads stay inside the sphere that counts as a headshot.
+const POSES = {
+  coil: { lean: 0.62, hip: -0.26, look: -0.3, jaw: 0.4, headY: 1.42, headZ: 0.22, trail: 0.05, hand: [0.34, 0.12, -0.5] },
+  leap: { lean: 1.1, hip: 0, look: -0.45, jaw: 0.55, headY: 1.5, headZ: 0.24, trail: 0.6, hand: [0.1, 0.12, 0.62] },
+  land: { lean: 1.35, hip: -0.48, look: -0.35, jaw: 0.2, headY: 0.78, headZ: 0.42, trail: 0.35, hand: [0.24, -0.5, 0.42] },
+};
+const LIMP = { lean: 0, hip: 0, look: 0, jaw: 0, headY: 0, headZ: 0, trail: 0, hx: 0, hy: 0, hz: 0 };
 const HEAD_Y = 1.58, HEAD_Z = 0.14;
 // Rough flesh around the joints, to find where a bullet went in: joint, offset, radius.
 const FLESH = [
@@ -446,6 +464,8 @@ class Shambler {
     this.rig.data[13] = 1;
     this.rig.data[14] = 0.88 + 0.24 * speck(seed, 4);
     this.fresh = true;
+    this.held = 0;
+    this.stance = { ...LIMP };
   }
 
   /** Take a bullet heading along `dir`. `at` is where it met the hit volume, and moves onto the body itself. All in the body's own space. */
@@ -481,8 +501,21 @@ class Shambler {
     s[5] -= dx * snap;
   }
 
-  /** `travel` is the ground covered since the last call, `strike` the seconds into an attack or -1, `rise` 0..1 out of the ground and `sunk` how deep it still is. */
-  pose(dt, travel, moving, strike = -1, rise = 1, sunk = 0) {
+  /** Ease into a pose, from one to the next, and out again. */
+  hold(pose, dt) {
+    const { stance } = this;
+    if (pose) {
+      const { hand: [hx, hy, hz], ...to } = pose;
+      const k = this.held < 0.02 ? 1 : 1 - Math.exp(-20 * dt);
+      for (const [name, v] of Object.entries({ ...to, hx, hy, hz })) stance[name] += (v - stance[name]) * k;
+    }
+    this.held += ((pose ? 1 : 0) - this.held) * (1 - Math.exp(-(pose ? 20 : 9) * dt));
+    if (!pose && this.held < 0.005) this.held = 0;
+    return this;
+  }
+
+  /** `travel` is the ground covered since the last call, `strike` the seconds into an attack or -1, `rise` 0..1 out of the ground and `sunk` how deep it still is. `act` names a pose to hold. */
+  pose(dt, travel, moving, strike = -1, rise = 1, sunk = 0, act = '') {
     const { rig, kind, jolt, speed, hands, seed } = this;
     const { p, q, rest } = rig;
     const g = GAITS[kind], arms = ARMS[kind];
@@ -502,27 +535,29 @@ class Shambler {
     const land = strike < 0 ? 0 : smooth(0.24, 0.36, strike) * (1 - smooth(0.46, 0.8, strike));
     const climb = 1 - smooth(0.45, 0.95, rise);
     const lameDip = g.lame * go * Math.max(0, Math.sin(ph + 1.2)) * 0.09;
+    const quick = kind === 'runner' || kind === 'leaper';
+    const { held, stance } = this.hold(POSES[act], dt);
     const breath = Math.sin(t * 2.1 + seed * 9), twitch = Math.pow(Math.max(0, Math.sin(t * 1.3 + seed * 20)), 14) * Math.sin(t * 31);
 
     // Spine, from the hips up.
-    const lean = mix(g.lean * 0.55, g.lean, go) + 0.03 * breath + lameDip - 0.16 * wind + 0.22 * land + 0.42 * climb;
+    const lean = mix(mix(g.lean * 0.55, g.lean, go) + 0.03 * breath + lameDip - 0.16 * wind + 0.22 * land + 0.42 * climb, stance.lean, held);
     const roll = go * g.roll * Math.cos(ph) + g.lame * 0.07;
-    const twist = go * g.twist * Math.sin(ph) + climb * 0.35 * Math.sin(t * 13) + (kind === 'runner' ? 0.35 * (wind - land) : 0);
+    const twist = go * g.twist * Math.sin(ph) + climb * 0.35 * Math.sin(t * 13) + (quick ? 0.35 * (wind - land) : 0);
     q[J.hips].setFromEuler(_euler.set(lean * 0.45 + jolt[0] * 0.2, -twist * 0.45 + jolt[1] * 0.15, roll * 0.6));
     p[J.hips].copy(rest[J.hips]);
     p[J.hips].x += go * g.sway * Math.cos(ph - g.duty * Math.PI) + jolt[2] * -0.08;
-    p[J.hips].y += g.hip * mix(0.5, 1, go) + go * g.bob * Math.cos(2 * ph - TAU * g.duty) - lameDip * 0.3;
+    p[J.hips].y += g.hip * mix(0.5, 1, go) + go * g.bob * Math.cos(2 * ph - TAU * g.duty) - lameDip * 0.3 + stance.hip * held;
     p[J.hips].z += jolt[0] * 0.1;
     rig.attach(J.spine, J.hips, lean * 0.25 + jolt[0] * 0.3, twist * 0.5 + jolt[1] * 0.35, -roll * 0.6 + jolt[2] * 0.4);
     rig.attach(J.chest, J.spine, lean * 0.3 + jolt[0] * 0.5, twist * 0.7 + jolt[1] * 0.5, -roll * 0.5 + jolt[2] * 0.6);
     const loll = g.loll * (seed % 1 > 0.5 ? 1 : -1);
     rig.attach(J.neck, J.chest, -lean * 0.42 - 0.3 * climb + jolt[3] * 0.4, -twist * 0.35 + jolt[4] * 0.4, loll * 0.45 + jolt[5] * 0.4);
-    rig.attach(J.head, J.neck, -lean * 0.42 + 0.05 * Math.sin(2 * ph + 1) * go - 0.25 * wind + 0.2 * twitch + jolt[3] * 0.6, -twist * 0.3 + 0.16 * Math.sin(t * 0.9 + seed * 7) * (1 - go) + jolt[4] * 0.6, loll * 0.55 + 0.07 * Math.sin(ph + 2) * go + 0.25 * twitch + jolt[5] * 0.6);
-    rig.attach(J.jaw, J.head, 0.34 + 0.1 * Math.sin(t * 2.7 + seed * 5) + 0.34 * wind + 0.2 * climb - 0.5 * land + 0.15 * Math.abs(jolt[3]), 0, loll * 0.3);
+    rig.attach(J.head, J.neck, -lean * 0.42 + 0.05 * Math.sin(2 * ph + 1) * go - 0.25 * wind + 0.2 * twitch + jolt[3] * 0.6 + stance.look * held, -twist * 0.3 + 0.16 * Math.sin(t * 0.9 + seed * 7) * (1 - go) + jolt[4] * 0.6, loll * 0.55 + 0.07 * Math.sin(ph + 2) * go + 0.25 * twitch + jolt[5] * 0.6);
+    rig.attach(J.jaw, J.head, 0.34 + stance.jaw * held + 0.1 * Math.sin(t * 2.7 + seed * 5) + 0.34 * wind + 0.2 * climb - 0.5 * land + 0.15 * Math.abs(jolt[3]), 0, loll * 0.3);
 
     // Shots are judged against a fixed head and trunk, so the hips give way instead of the head drifting off its mark.
     _h.set(0, 0.09, 0.025).applyQuaternion(q[J.head]).add(p[J.head]);
-    const ex = -_h.x * 0.75, ey = (HEAD_Y - _h.y) * 0.7, ez = (HEAD_Z + 0.05 * land - _h.z) * 0.85;
+    const ex = -_h.x * 0.75, ey = mix((HEAD_Y - _h.y) * 0.7, stance.headY - _h.y, held), ez = mix((HEAD_Z + 0.05 * land - _h.z) * 0.85, stance.headZ - _h.z, held);
     for (let i = J.hips; i <= J.jaw; i++) { p[i].x += ex; p[i].y += ey; p[i].z += ez; }
 
     for (let i = 0; i < 2; i++) {
@@ -535,8 +570,8 @@ class Shambler {
       const a = go * (lame ? Math.max(0.12, _f.pitch) : _f.pitch);
       const plant = i ? smooth(0.2, 0.42, rise) * climb : 0;
       const fx = rest[J.thigh[i]].x * g.spread + s * (1 - go) * 0.025;
-      const fy = rest[J.foot[i]].y + go * _f.y + 0.11 * Math.sin(Math.max(0, a)) + sunk * plant;
-      const fz = p[J.hips].z * 0.35 + 0.03 + go * _f.z + (1 - go) * (i ? -0.11 : 0.09) + plant * 0.16;
+      const fy = rest[J.foot[i]].y + go * (1 - held) * _f.y + 0.11 * Math.sin(Math.max(0, a)) + sunk * plant;
+      const fz = p[J.hips].z * 0.35 + 0.03 + go * (1 - held) * _f.z + (1 - go) * (i ? -0.11 : 0.09) + plant * 0.16 - stance.trail * held;
       const out = s * (lame ? 0.5 : 0.16);
       rig.reach(J.thigh[i], fx, fy, fz, out, 0, 1, 1);
       q[J.foot[i]].setFromEuler(_euler.set(a + climb * (1 - plant) * 0.9, out * 0.7, 0, 'YXZ'));
@@ -546,16 +581,19 @@ class Shambler {
       rig.attach(J.arm[i], J.chest);
       const beat = Math.sin(ph + (i ? 0 : Math.PI));
       let hx, hy, hz;
-      if (kind === 'runner') { hx = 0.1 - 0.06 * beat * go; hy = -0.3 + 0.2 * beat * go; hz = 0.24 + 0.3 * beat * go; }
+      if (quick) { hx = 0.1 - 0.06 * beat * go; hy = -0.3 + 0.2 * beat * go; hz = 0.24 + 0.3 * beat * go; }
       else if (kind === 'brute') { hx = 0.13; hy = -0.5 + 0.03 * Math.abs(beat) * go; hz = 0.12 + 0.17 * beat * go; }
       else if (seed % 1 < 0.35 || (seed % 1 < 0.7 && i === (seed % 0.2 > 0.1 ? 1 : 0))) { hx = -0.05 + 0.02 * breath; hy = -0.1 - 0.12 * (seed * 3.1 % 1) * i + 0.05 * Math.sin(ph * 0.5 + i * 2 + t); hz = 0.47 + 0.04 * beat; }
       else { hx = 0.07; hy = -0.52; hz = 0.05 + 0.12 * beat * go + 0.08 * twitch; }
-      const lag = kind === 'runner' && i ? 0.09 : 0;
+      const lag = quick && i ? 0.09 : 0;
       const w1 = lag ? smooth(lag, 0.2 + lag, strike) * (1 - smooth(0.24 + lag, 0.36 + lag, strike)) : wind;
       const w2 = lag ? smooth(0.24 + lag, 0.36 + lag, strike) * (1 - smooth(0.5, 0.8, strike)) : land;
       hx = mix(mix(hx, arms.wind[0], w1), arms.hit[0], w2);
       hy = mix(mix(hy, arms.wind[1], w1), arms.hit[1], w2);
       hz = mix(mix(hz, arms.wind[2], w1), arms.hit[2], w2);
+      hx = mix(hx, stance.hx, held);
+      hy = mix(hy, stance.hy, held);
+      hz = mix(hz, stance.hz, held);
       const sh = p[J.arm[i]];
       _h.set(sh.x + s * hx, sh.y + hy, sh.z + hz);
       if (rise < 1) {
@@ -567,7 +605,7 @@ class Shambler {
       }
       const hand = hands[i];
       if (this.fresh) hand.copy(_h);
-      else hand.lerp(_h, 1 - Math.exp(-(strike >= 0 || rise < 1 ? 34 : 13) * dt));
+      else hand.lerp(_h, 1 - Math.exp(-(strike >= 0 || rise < 1 || held > 0.01 ? 34 : 13) * dt));
       rig.reach(J.arm[i], hand.x, hand.y, hand.z, s * 0.55, -0.6, -0.45, -1);
       rig.turn(J.hand[i], 0.35 * w2 - 0.5 * w1 + 0.12 * Math.sin(t * 3 + i * 2 + seed * 8) - (hy > -0.3 ? 0.3 : 0), 0, s * 0.1);
     }

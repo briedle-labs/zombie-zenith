@@ -25,14 +25,14 @@ For a downloaded release, append `--file "$HOME\Downloads\Dead-Air.html"` to `do
 
 ## Drive
 
-Pick journeys from the [feature map](features/README.md) and run every relevant entry point. Run all 17 for a packaging or shared input change.
+Pick journeys from the [feature map](features/README.md) and run every relevant entry point. Run all 19 for a packaging or shared input change.
 
 ```sh
 uv run --script tools/control-dead-air.py drive survival
 ```
 
-- **Offline:** `survival uplink settings career lab custom watch wipe`
-- **Online**, in temporary rooms over the real PeerJS service and WebRTC: `room invite rescue friends capacity labroom labthree labfour labdrop`
+- **Offline:** `survival uplink settings career lab custom watch wipe debrief`
+- **Online**, in temporary rooms over the real PeerJS service and WebRTC: `room invite rescue rejoin friends capacity labroom labthree labfour labdrop`
 
 Keep room codes private, and use only rooms the run creates. Only `drive invite` starts a server, on this machine while it runs. Never set game state, seed records or bypass the lobby to get a pass.
 
@@ -42,7 +42,7 @@ To test the alternative default, run `npm run build -- --invert-y`, then `drive 
 
 ## Linux cloud worker
 
-Node.js, uv and `google-chrome` are already there. All 17 drives take 27 minutes one at a time, so loop them in the background and record each failure.
+Node.js, uv and `google-chrome` are already there. All 19 drives take 27 minutes one at a time, so loop them in the background and record each failure.
 
 - Seven `look-dead-air.py` scenes take 3 min 15 s. Solo drives take 35 to 80 seconds, two-player rooms 1 to 2 minutes, `labthree` 2, `capacity` 4 and `labfour` 5. The first run downloads 52 MB of Playwright.
 - With no graphics card, the driver uses a small canvas, low Effects and waits six times as long. Judge art from `look-dead-air.py`, and leave `--time` to a PC with a graphics card.
@@ -59,6 +59,18 @@ uv run --script tools/look-dead-air.py late --time 20 --size 2560x1440 --scale 1
 
 `--time` measures an uncapped wave 20 bot fight and takes the whole graphics card. Time the old and new packages in turn, because a busy PC adds long frames. The game lowers its resolution when the card falls behind, so check the canvas width before trusting a faster result.
 
+## Late waves
+
+The drives stay in the opening waves. The Pack, zombie squads, drops, gun lockers and the Mast need a run that lasts, because the Lab plays none of them. Check these by hand or with a bot at the controls, on both screens of a room:
+
+- **Wave 3:** the fifth kill leaves HOT MIC. When one player takes it, the other sees the banner and the name in the feed.
+- **After wave 1 and wave 5:** the locker signs light, then the Mast. Each purchase shows in the other player's feed. **Q** and the wheel swap guns, and the reserve counts down for its owner.
+- **Wave 8:** a Leaper crouches, shrieks and flies in an arc on both screens. Clearing the wave overclocks everyone.
+- **Wave 9 and later:** a fence marker appears where each zombie squad climbs.
+- **Joining late:** a new friend who joins on wave 6 starts with $5,000.
+
+`npm test` covers a friend who joins on wave 6, and the 20 seconds a friend is left alone before **Deploy**. No drive waits those 20 seconds out. Run `node lab/balance.js` after any change to how hard the game is.
+
 ## Evidence
 
 Each run prints its directory, under `%LOCALAPPDATA%\dead-air-verify\` or `~/.cache/dead-air-verify/`. Read `report.json` for the actions, file digest, results, exit code and cleanup. Inspect the before and after PNGs with their `.aria.txt` snapshots, plus the side effect, such as a preference after reload.
@@ -69,6 +81,10 @@ Each run prints its directory, under `%LOCALAPPDATA%\dead-air-verify\` or `~/.ca
 - For a regression, the same drive must fail on the old package and pass on the new build.
 - Report an unreached entry point as unreached, with the command tried and the missing precondition, never as verified through another one.
 - The driver simulates pointer lock because Chrome can confine the Windows cursor even when headless. Native cursor capture, sound, feel and play between different homes need a human playtest.
+
+## Sound
+
+[hear-dead-air.py](../../../tools/hear-dead-air.py) renders the game's sounds to WAV files and measures them.
 
 ## Cleanup
 

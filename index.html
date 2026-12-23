@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DEAD AIR</title>
+<title>ZOMBIE ZENITH</title>
 <style>
 :root {
   --ink: #140b19;
@@ -24,7 +24,7 @@
 #cross, #hit, .dirs, #watchBar { zoom: var(--ui); }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); color: var(--cream); font-family: var(--mono); font-weight: 500; }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--ink); color: var(--cream); font-family: var(--mono); font-weight: 500; }
 canvas#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; transition: opacity 0.4s; }
 canvas#view.cold { opacity: 0; }
 button { font: inherit; color: inherit; cursor: pointer; }
@@ -44,7 +44,7 @@ kbd { font-family: var(--mono); font-size: 0.72em; padding: 1px 5px; border: 1px
 .mark .arc-out { stroke-dasharray: 3 3; animation: fade 2.4s ease-in-out infinite; }
 @keyframes fade { 50% { opacity: 0.15; } }
 h1.title { margin: 0; font-family: var(--display); font-weight: 800; color: var(--cream); line-height: 0.78; letter-spacing: -0.012em;
-  font-size: min(clamp(76px, calc((100 * var(--vh) - 510px) * 0.52), 24 * var(--vh)), 21vw, 225px); text-transform: uppercase; margin-left: -0.045em; text-shadow: 0 6px 40px rgba(0, 0, 0, 0.35); }
+  font-size: min(clamp(76px, calc((100 * var(--vh) - 510px) * 0.52), 24 * var(--vh)), 21vw, 186px); text-transform: uppercase; margin-left: -0.045em; text-shadow: 0 6px 40px rgba(0, 0, 0, 0.35); }
 h1.title span { display: block; }
 h1.title span + span { color: transparent; text-shadow: none; background: linear-gradient(180deg, var(--cream) 45%, #f2b38f 100%); -webkit-background-clip: text; background-clip: text; }
 .dial { position: relative; height: 30px; max-width: 420px; }
@@ -150,6 +150,8 @@ h1.title span + span { color: transparent; text-shadow: none; background: linear
   background: rgba(20, 11, 25, 0.72); border: 1px solid var(--cream-faint); border-radius: 4px; padding: 7px 14px 6px; }
 .prompt.down { border-color: var(--verm); color: #ffd9c9; font-size: 13px; }
 .prompt.help { border-color: rgba(116, 227, 207, 0.6); font-size: 13px; }
+/* Below the crosshair, because what you hold E on is what you are looking at. */
+.prompt:is(.help, .off) { top: 60%; }
 .prompt .pbar { margin: 6px auto 2px; width: 100%; height: 4px; background: var(--cream-faint); border-radius: 2px; overflow: hidden; }
 .prompt .pbar i { display: block; height: 100%; width: 0; background: var(--ally); }
 .prompt.down .pbar i { background: var(--verm); }
@@ -180,6 +182,7 @@ h1.title span + span { color: transparent; text-shadow: none; background: linear
 .mk.uplink { color: var(--verm); }
 .mk.uplink span, .mk.down span, .mk.crate span { background: #1c0e20bf; color: var(--cream); padding: 3px 5px; border-radius: 2px; }
 .mk.down span { color: #ffb794; }
+.mk.ping .ic { background: currentColor; }
 .mk .ic { box-shadow: 0 0 3px #130819, inset 0 0 3px #130819; }
 .mk.crate { color: var(--cream); }
 .mk .hp { width: 34px; height: 3px; background: rgba(0, 0, 0, 0.4); }
@@ -187,6 +190,9 @@ h1.title span + span { color: transparent; text-shadow: none; background: linear
 .dirs { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
 .dirs div { position: absolute; left: -90px; top: -90px; width: 180px; height: 180px; border-radius: 50%; border: 4px solid transparent; border-top-color: var(--verm); opacity: 0; filter: drop-shadow(0 0 6px var(--verm)); }
 .bl { position: absolute; left: 22px; bottom: 22px; display: grid; gap: 10px; }
+/* Numbers you glance at mid-fight stay readable over snow, light and a friend's bright coat. */
+.bl::before, .br::before { content: ""; position: absolute; inset: -14px -30px -22px -22px; z-index: -1; background: radial-gradient(ellipse 100% 100% at 0 100%, #140b19d9 30%, #140b1980 62%, transparent); }
+.br::before { inset: -14px -22px -22px -30px; background: radial-gradient(ellipse 100% 100% at 100% 100%, #140b19c0 30%, #140b1966 62%, transparent); }
 .me { display: grid; gap: 5px; }
 .me .name { font-size: 10.5px; letter-spacing: 0.16em; color: var(--cream-dim); }
 .me .name::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--c, var(--verm)); box-shadow: 0 0 8px var(--c, var(--verm)); margin-right: 8px; vertical-align: 1px; }
@@ -209,7 +215,7 @@ h1.title span + span { color: transparent; text-shadow: none; background: linear
 .ammo.low b { color: var(--verm); }
 .rl { width: 150px; height: 3px; background: var(--cream-faint); }
 .rl i { display: block; height: 100%; width: 0; background: var(--cream); }
-.oc { font-size: 11px; letter-spacing: 0.16em; color: var(--verm); }
+.oc { font-size: 11px; letter-spacing: 0.16em; color: #ff9a4a; }
 .weapon { font-size: 10px; letter-spacing: 0.16em; color: var(--cream-dim); }
 .cash { display: flex; align-items: baseline; gap: 8px; }
 .cash b { font-family: var(--display); font-weight: 800; font-size: 28px; line-height: 0.9; letter-spacing: 0.04em; color: #ffc857; transform-origin: 100% 60%; }
@@ -270,7 +276,6 @@ h1.title span + span { color: transparent; text-shadow: none; background: linear
 .keys b { color: var(--cream); font-weight: 500; display: inline-block; min-width: 6.4ch; }
 .over { width: min(560px, calc(100% - 32px)); gap: 16px; }
 .over h3 { font-size: 92px; }
-.over h3 em { font-style: normal; color: var(--verm); }
 .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .stats div { border: 1px solid var(--cream-faint); border-radius: 6px; padding: 10px; display: grid; gap: 4px; font-size: 10.5px; letter-spacing: 0.14em; color: var(--cream-dim); }
 .stats b { font-family: var(--display); font-weight: 800; font-size: 30px; color: var(--cream); letter-spacing: 0.02em; line-height: 0.9; }
@@ -299,7 +304,7 @@ h1.title span + span { color: transparent; text-shadow: none; background: linear
   .banner p { max-width: 92vw; white-space: normal; }
   .top { top: 8px; }
 }
-#menu:has(#lobby:not([hidden])) .title { display: flex; gap: .13em; font-size: min(12vh, 25vw, 122px); }
+#menu:has(#lobby:not([hidden])) .title { display: flex; gap: .13em; font-size: min(12vh, 17vw, 90px); }
 @media (max-height: 775px) {
   #menu:has(#lobby:not([hidden])) .dial { display: none; }
   .lobby { padding: 12px; gap: 8px; }
@@ -309,7 +314,7 @@ h1.title span + span { color: transparent; text-shadow: none; background: linear
 }
 @media (max-height: 635px) {
   #menu .panel { gap: 8px; padding-block: 10px; }
-  #menu .panel h1.title { display: flex; gap: .13em; font-size: min(13.5vh, 22vw, 102px); }
+  #menu .panel h1.title { display: flex; gap: .13em; font-size: min(13.5vh, 17vw, 90px); }
   .dial, .tagline, .corner { display: none; }
   #menu:has(#lobby:not([hidden])) .controls, #menu:has(#lobby:not([hidden])) #modeDesc { display: none; }
   .station svg { width: 24px; height: 24px; }
@@ -318,7 +323,7 @@ h1.title span + span { color: transparent; text-shadow: none; background: linear
 }
 @media (max-height: 490px) {
   #menu:has(#lobby:not([hidden])) .station { display: none; }
-  #menu .panel h1.title { font-size: min(11vh, 21vw); }
+  #menu .panel h1.title { font-size: min(11vh, 17vw); }
   .lobby { gap: 5px; }
 }
 @media (max-width: 960px) {
@@ -560,7 +565,7 @@ h1.title span + span { color: transparent; text-shadow: none; background: linear
       </svg>
       <div><span class="live"></span>Relay 07 · 2,840 m · emergency broadcast</div>
     </header>
-    <h1 class="title"><span>Dead</span><span>Air</span></h1>
+    <h1 class="title"><span>Zombie</span><span>Zenith</span></h1>
     <div class="dial mono" aria-hidden="true">
       <div class="ticks"></div><div class="needle"></div>
       <div class="labels"><span>88</span><span>92</span><span>96</span><span>100</span><span>104</span><span>108 MHz</span></div>
@@ -578,7 +583,7 @@ h1.title span + span { color: transparent; text-shadow: none; background: linear
 
     <div id="needsPc" class="needs-pc" hidden>
       <b>Play this one on a computer</b>
-      <p class="mono">Dead Air needs a mouse and keyboard. Send yourself the link and open it in Chrome or Edge.</p>
+      <p class="mono">Zombie Zenith needs a mouse and keyboard. Send yourself the link and open it in Chrome or Edge.</p>
       <button type="button" id="btnSendLink" class="btn primary">Send me the link</button>
     </div>
 
@@ -588,7 +593,7 @@ h1.title span + span { color: transparent; text-shadow: none; background: linear
       <div class="row">
         <button id="btnHost" class="btn">Host co-op <span class="best" id="roomBest"></span></button>
         <form id="joinForm" class="join" autocomplete="off">
-          <input id="joinCode" maxlength="4" placeholder="CODE" spellcheck="false" aria-label="Room code">
+          <input id="joinCode" placeholder="CODE" spellcheck="false" aria-label="Room code">
           <button type="submit">JOIN</button>
         </form>
       </div>
@@ -700,6 +705,7 @@ h1.title span + span { color: transparent; text-shadow: none; background: linear
     <div class="slider"><span>SENSITIVITY</span><input id="sens" type="range" min="0.4" max="3" step="0.05"><output id="sensOut"></output></div>
     <div class="fxrow"><span>INVERT Y</span><button id="pauseInvertY" class="mini mono" role="switch" aria-label="Invert Y" aria-checked="false"></button></div>
     <div class="slider"><span>VOLUME</span><input id="vol" type="range" min="0" max="1" step="0.05"><output id="volOut"></output></div>
+    <div class="slider"><span>MUSIC</span><input id="music" type="range" min="0" max="1" step="0.05"><output id="musicOut"></output></div>
     <div class="fxrow"><span>EFFECTS</span><button id="btnFx" class="mini mono">HIGH</button></div>
     <button id="btnPauseFriends" class="mini" aria-haspopup="dialog" aria-controls="friendsDialog" hidden>FRIENDS BOARD</button>
     <div class="row"><button id="btnRestart" class="btn">Restart</button><button id="btnQuit" class="btn">Title</button></div>
@@ -710,8 +716,13 @@ h1.title span + span { color: transparent; text-shadow: none; background: linear
 <div id="over" class="overlay" hidden>
   <div class="card over">
     <span class="practice" id="labStamp" hidden>COMBAT LAB · NO XP OR RECORDS</span>
-    <h3 id="overTitle">DEAD <em>AIR</em></h3>
-    <p class="sub" id="overSub"></p>
+    <div class="headline"><h3 id="overTitle"></h3><p class="sub" id="overSub"></p></div>
+    <div id="debrief" class="debrief mono">
+      <p><span id="overLeft"></span><span id="overClose" hidden>SO CLOSE</span></p>
+      <p id="overBest"></p>
+      <p id="overEnd"></p>
+    </div>
+    <p id="overTip" class="debrief mono"></p>
     <div class="stats" id="stats"></div>
     <table class="board mono" id="board"></table>
     <div id="labReport" hidden>
@@ -721,6 +732,11 @@ h1.title span + span { color: transparent; text-shadow: none; background: linear
     <div id="labMore" class="row" hidden>
       <button type="button" class="btn" id="btnEditLab">Change setup</button>
       <button type="button" class="btn" id="btnNextLab">Next wave</button>
+    </div>
+    <div id="nextRun" class="next debrief mono" hidden>
+      <span id="nextLabel">NEXT RUN</span>
+      <div role="radiogroup" aria-labelledby="nextLabel"><button type="button" role="radio" data-next="survival">SURVIVAL</button><button type="button" role="radio" data-next="uplink">UPLINK</button></div>
+      <span id="overVotes"></span>
     </div>
     <button id="btnOverFriends" class="mini" aria-haspopup="dialog" aria-controls="friendsDialog"><span id="overCareer"></span>FRIENDS BOARD ›</button>
     <div class="row"><button id="btnAgain" class="btn primary">Restart <kbd>R</kbd></button><button id="btnOverQuit" class="btn">Title</button></div>

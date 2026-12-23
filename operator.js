@@ -1,5 +1,5 @@
 import {
-  clamp, damp, wrap, createRng, EYE, P_RADIUS, WALK, SPRINT, BASE_DMG, HEAD_MULT, REVIVE_REACH, TYPES, NO_UP, gunStats, riseOffset,
+  clamp, damp, wrap, createRng, EYE, P_RADIUS, WALK, SPRINT, REVIVE_REACH, SWAP, TYPES, NO_UP, WEAPONS, gunStats, riseOffset,
 } from './rules.js'
 import { pushOut, rayBoxes } from './arena.js'
 import * as PARTS from './parts/index.js'
@@ -11,19 +11,52 @@ const LONGEST_STEP = 1 / 30
 /** One frame as the steps to simulate. A sprint covers a whole zombie in a slow frame, and would pass through it. */
 export const strides = dt => (dt > LONGEST_STEP ? [dt / 2, dt / 2] : [dt])
 
+/**
+ * `gun` is the second gun this player owns and `held` the one in hand, both 0 for the carbine alone. `mag` belongs to the
+ * gun in hand and `spare` to the other one. `reserve` feeds the second gun.
+ */
 export function createBody(p, seed = null) {
   const st = gunStats(p.up)
-  return {
+  const body = {
     id: p.id, x: p.x, z: p.z, yaw: p.yaw, pitch: p.pitch, eye: EYE, vx: 0, vz: 0, sprint: false, ads: 0, bob: 0, kick: 0, punch: 0,
     mag: st.mag, reload: 0, reloadLen: st.reload, autoReload: 0, fireCd: 0, bloom: 0, time: 0, firing: false, firedAt: -9,
+    gun: 0, held: 0, spare: 0, reserve: 0, swap: 0, swapRequested: false, resupply: 0,
     reviving: 0, using: '', shots: 0, hits: 0,
     random: seed === null ? Math.random : createRng(seed ^ Math.imul(p.slot + 1, 0x5bd1e995)),
   }
+  if (p.gun) arm(body, p.up, p.gun)
+  return body
 }
 
+/** Fill the second gun, or hand over a new one with its first load. */
+export function arm(body, up, gun) {
+  const { mag, reserve } = gunStats(up, gun)
+  const fresh = body.gun !== gun
+  if (body.held) Object.assign(body, { reload: 0, autoReload: 0, mag })
+  else body.spare = mag
+  Object.assign(body, { gun, reserve })
+  if (!fresh) return
+  if (body.held) Object.assign(body, { held: gun, swap: SWAP, fireCd: 0 })
+  else swapTo(body, gun)
+}
+
+function disarm(body) {
+  swapTo(body, 0)
+  Object.assign(body, { gun: 0, spare: 0, reserve: 0 })
+}
+
+function swapTo(body, held) {
+  if (held === body.held) return
+  // An empty gun starts its reload once it is up.
+  Object.assign(body, { held, mag: body.spare, spare: body.mag, reload: 0, autoReload: body.spare > 0 ? 0 : SWAP, swap: SWAP, fireCd: 0, bloom: 0 })
+}
+
+/** Bought gear comes with a full carbine. The second gun gets nothing. */
 export function refit(body, up, spawn = null) {
   if (spawn) Object.assign(body, { x: spawn[0], z: spawn[1], vx: 0, vz: 0 })
-  Object.assign(body, { reload: 0, autoReload: 0, mag: gunStats(up).mag })
+  const { mag } = gunStats(up)
+  if (body.held) body.spare = mag
+  else Object.assign(body, { reload: 0, autoReload: 0, mag })
 }
 
 export function syncBody(p, body) {
@@ -39,6 +72,8 @@ export function syncBody(p, body) {
   p.firing = body.firing
   p.reviving = body.reviving
   p.using = body.using
+  p.held = body.held
+  p.reserve = body.reserve
 }
 
 export function viewPose(body, state) {
@@ -129,34 +164,88 @@ function traceShot(W, o, d, maxHits, guest) {
   return { end, kind, hits }
 }
 
+/** The share of a round's damage left after `t` metres. */
+const reach = (G, t) => (t <= G.full ? 1 : t >= G.far ? G.thin : 1 - ((1 - G.thin) * (t - G.full)) / (G.far - G.full))
+
+/** Follow one round or pellet, adding what it does to `struck`, which holds one hit for each zombie. */
+function fly(W, G, st, o, d, boost, struck, guest) {
+  const { end, kind, hits } = traceShot(W, o, d, 1 + st.pierce, guest)
+  let falloff = 1
+  for (const [i, h] of hits.entries()) {
+    const dmg = G.dmg * (h.head ? G.head : 1) * boost * st.dmg * falloff * reach(G, h.t)
+    const was = struck.get(h.zombie)
+    const left = Math.max(0, h.zombie.hp - (h.zombie.pdmg || 0) - (was?.dmg ?? 0))
+    if (!was) struck.set(h.zombie, { ...h, dmg })
+    else Object.assign(was, { dmg: was.dmg + dmg, t: Math.min(was.t, h.t), head: was.head || h.head })
+    falloff = !G.through ? falloff * G.keep : dmg > left ? falloff * (1 - left / dmg) : 0
+    if (i === st.pierce || falloff <= 0) return { d, end: h.t, kind: 'none', stopped: true }
+  }
+  return { d, end, kind, stopped: false }
+}
+
 function fire(W, body, view, state, oc, st, guest) {
+  const G = WEAPONS[body.held]
   if (!oc) body.mag--
   body.shots++
   const moving = Math.hypot(body.vx, body.vz) / WALK
-  const spread = (0.0025 + body.bloom + moving * 0.011 + (state === 'down' ? 0.012 : 0)) * (1 - 0.7 * body.ads)
+  const loose = 1 - (1 - G.steady) * body.ads
+  const spread = (G.spread + body.bloom + moving * G.move + (state === 'down' ? 0.012 : 0)) * loose
   const ang = body.random() * Math.PI * 2, rad = spread * Math.sqrt(body.random())
   const o = { x: view.x, y: view.y, z: view.z }
-  const d = direction(view, Math.cos(ang) * rad, Math.sin(ang) * rad)
-  const { end, kind, hits } = traceShot(W, o, d, 1 + st.pierce, guest)
-  const stopped = hits.length > st.pierce
-  if (hits.length) body.hits++
-  let falloff = 1
-  for (const h of hits) {
-    h.dmg = Math.round(BASE_DMG * (h.head ? HEAD_MULT : 1) * (oc ? 1.25 : 1) * st.dmg * falloff)
-    falloff *= 0.7
+  const struck = new Map(), rays = []
+  for (let n = 0; n < G.pellets; n++) {
+    let right = Math.cos(ang) * rad, up = Math.sin(ang) * rad
+    if (n) {
+      // The others ring the first, so the middle of the sight is never empty.
+      const turn = ang + (n * Math.PI * 2) / (G.pellets - 1), wide = G.cone * loose * (0.45 + 0.55 * body.random())
+      right += Math.cos(turn) * wide
+      up += Math.sin(turn) * wide
+    }
+    rays.push(fly(W, G, st, o, direction(view, right, up), oc ? 1.25 : 1, struck, guest))
   }
-  body.bloom = Math.min(0.028, body.bloom + 0.0045)
+  const hits = [...struck.values()].sort((a, b) => a.t - b.t)
+  for (const h of hits) {
+    h.dmg = Math.round(h.dmg)
+    h.stun = h.head ? G.headStun : G.stun
+  }
+  if (hits.length) body.hits++
+  body.bloom = Math.min(0.028, body.bloom + G.bloom)
   body.kick++
-  body.pitch = Math.min(PITCH_LIMIT, body.pitch + 0.0018)
+  body.pitch = Math.min(PITCH_LIMIT, body.pitch + G.climb)
   body.yaw = wrap(body.yaw - 0.0007 + body.random() * 0.0014)
   body.firedAt = body.time
-  return { o, d, end: stopped ? hits[hits.length - 1].t : end, kind: stopped ? 'none' : kind, stopped, hits }
+  return { o, ...rays[0], rays, hits, gun: body.held }
+}
+
+/** What a host lets a guest's shot do: no more than the gun they own could, to no more zombies than it could reach. */
+export function claimedHits(p, gun, claims) {
+  const G = WEAPONS[gun && gun === p.gun ? gun : 0]
+  const cap = G.dmg * G.pellets * G.head * gunStats(p.up).dmg * 1.25 + 1
+  return claims.slice(0, G.claims).filter(Array.isArray)
+    .map(([id, dmg, head]) => ({ id: id | 0, dmg: clamp(+dmg || 0, 0, cap), head: !!head, stun: head ? G.headStun : G.stun }))
 }
 
 function startReload(body, state, st) {
-  if (body.reload > 0 || body.mag >= st.mag || state === 'dead') return 0
+  if (body.reload > 0 || body.mag >= st.mag || state === 'dead' || (body.held && body.reserve <= 0)) return 0
   body.reload = body.reloadLen = st.reload
   return st.reload
+}
+
+/** Move what one reload brings, a shell or a magazine, out of the reserve. The carbine's never runs out. */
+function load(body, st, shells) {
+  const rounds = Math.min(st.mag - body.mag, shells ? 1 : Infinity, body.held ? body.reserve : Infinity)
+  body.mag += rounds
+  if (body.held) body.reserve -= rounds
+}
+
+/** Keep up with what the fight gave or took: the gun this player owns, a refill, and going down. */
+function keepArmed(W, body, p) {
+  const gun = p?.gun || 0
+  if (gun !== body.gun) gun ? arm(body, p.up, gun) : disarm(body)
+  const resupply = W.resupply || 0
+  if (resupply > body.resupply && gun) arm(body, p.up, gun)
+  body.resupply = resupply
+  if (body.held && (p.state !== 'up' || (body.mag <= 0 && body.reserve <= 0 && body.autoReload <= 0))) swapTo(body, 0)
 }
 
 function nearestDown(W, body, guest) {
@@ -174,13 +263,13 @@ function nearestDown(W, body, guest) {
   return best
 }
 
-/** The nearest thing in the yard this player can hold E on. Everyone works it out from the same shared state. */
+/** The nearest thing in the yard this player can hold E on. Everyone works it out from the same shared state. `at` can be their body. */
 export function nearestSpot(W, p, at = p) {
   let best = null
   let bd = Infinity
   if (!p || p.state !== 'up') return best
   for (const part of Object.values(PARTS)) {
-    for (const spot of part.spots?.(W, p) ?? []) {
+    for (const spot of part.spots?.(W, p, at) ?? []) {
       const d2 = (spot.x - at.x) ** 2 + (spot.z - at.z) ** 2
       if (d2 < Math.min(bd, spot.reach ** 2)) {
         bd = d2
@@ -194,7 +283,14 @@ export function nearestSpot(W, p, at = p) {
 export function stepBody(W, body, input, dt, guest = false) {
   const p = W.players.get(body.id)
   const state = p ? p.state : 'up'
-  const st = gunStats(p ? p.up : NO_UP)
+  keepArmed(W, body, p)
+  if ((input.swap || body.swapRequested) && body.gun && state === 'up' && body.swap <= 0) {
+    if (body.held) swapTo(body, 0)
+    else if (body.spare + body.reserve > 0) swapTo(body, body.gun)
+  }
+  body.swapRequested = false
+  const G = WEAPONS[body.held]
+  const st = gunStats(p ? p.up : NO_UP, body.held)
   const oc = !!p && p.oc > 0
   if (input.yaw !== undefined) body.yaw = wrap(input.yaw)
   if (input.pitch !== undefined) body.pitch = clamp(input.pitch, -PITCH_LIMIT, PITCH_LIMIT)
@@ -204,7 +300,7 @@ export function stepBody(W, body, input, dt, guest = false) {
   body.time += dt
   if (oc) {
     body.reload = body.autoReload = 0
-    if (body.mag <= 0) body.mag = st.mag
+    if (body.mag <= 0) load(body, st, false)
   }
 
   if (body.autoReload > 0) {
@@ -215,9 +311,11 @@ export function stepBody(W, body, input, dt, guest = false) {
 
   const helping = input.revive && state === 'up' ? nearestDown(W, body, guest) : null
   body.reviving = helping ? helping.id : 0
-  body.using = (input.revive && !helping && nearestSpot(W, p, body)?.id) || ''
+  const spot = input.revive && !helping ? nearestSpot(W, p, body) : null
+  body.using = spot && !spot.off ? spot.id : ''
   const busy = !!helping || !!body.using
   const wantsFire = !!input.fire && state !== 'dead' && !busy
+  if (G.shells && wantsFire && body.mag > 0) body.reload = 0
 
   const forward = input.forward || 0, strafe = input.strafe || 0
   const push = Math.hypot(forward, strafe) || 1
@@ -253,16 +351,18 @@ export function stepBody(W, body, input, dt, guest = false) {
   } else body.vx = body.vz = 0
 
   body.fireCd -= dt
+  if (body.swap > 0) body.swap -= dt
   body.bloom = damp(body.bloom, 0, 6, dt)
   body.punch = damp(body.punch, 0, 9, dt)
   if (body.reload > 0) {
     body.reload -= dt
     if (body.reload <= 0) {
       body.reload = 0
-      body.mag = st.mag
+      load(body, st, G.shells)
+      if (G.shells && !wantsFire) reload = startReload(body, state, st)
     }
   }
-  if (wantsFire && body.reload <= 0) {
+  if (wantsFire && body.reload <= 0 && body.swap <= 0) {
     if (body.mag <= 0) reload = startReload(body, state, st)
     else if (body.fireCd <= 0) {
       shot = fire(W, body, view, state, oc, st, guest)

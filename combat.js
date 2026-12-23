@@ -1,10 +1,11 @@
 import {
-  damp, angleDamp, r2, createRng, Z_RADIUS, RISE, BREAK, REVIVE_TIME, REVIVE_REACH, BLEED, SHOCK_R, RECONNECT, SLOTS, STAGED,
+  clamp, damp, angleDamp, r2, createRng, P_RADIUS, Z_RADIUS, RISE, BREAK, REVIVE_TIME, REVIVE_REACH, BLEED, SHOCK_R, RECONNECT, SLOTS, STAGED,
   TYPES, UPGRADES, NO_UP, price, waveRecipe, buildQueue,
 } from './rules.js'
 import { circleFree, segmentClear, pushOut, createFlow } from './arena.js'
 import { setup, recipe } from './lab.js'
 import { nearestSpot } from './operator.js'
+import { balk, createLeapers } from './leaper.js'
 import * as PARTS from './parts/index.js'
 
 // A friend who has not clicked Deploy yet is left alone, but not for the whole run.
@@ -25,6 +26,7 @@ function keyedRng(seed, key) {
 const READY = {
   shots: 0, hits: 0, hp: 100, state: 'up', score: 0, cash: 0, kills: 0, heads: 0, rescues: 0, clears: 0, downs: 0, damageTaken: 0,
   oc: 0, revive: 0, bleed: 0, inv: 0, away: 0, up: NO_UP, reviving: 0, using: '', firing: false, hurtT: 9, windBought: false,
+  winds: 0, amp: 0, gun: 0, held: 0,
 }
 
 export function newWorld(mode, lab = null) {
@@ -46,7 +48,10 @@ export function newPlayer(id, name, slot) {
 /** Keeps a player who went away. Only pressing Leave is final. After a refresh or a lost connection they may be back in seconds. */
 export const departed = (player, time, goodbye) => ({ player, redeploy: false, left: time, quit: goodbye?.quit === true })
 
-export function createCombat(W, { emit = () => {}, ghosts = new Map(), seed = W.lab?.seed } = {}) {
+/** However late it gets, one hit never takes a healthy player down. The second one can. */
+const HARDEST_HIT = 90
+
+export function createCombat(W, { emit = () => {}, ghosts = new Map(), seed = W.lab?.seed, without = [] } = {}) {
   const { buildFlow, flowDir } = createFlow()
   const heading = { x: 0, z: 0 }
   let goals = null
@@ -61,12 +66,16 @@ export function createCombat(W, { emit = () => {}, ghosts = new Map(), seed = W.
     p.cash += n
     p.score += n
   }
-  const parts = Object.values(PARTS).map(part => part.create(W, { emit, draws, earn, reinforce, between, pick, killZombie, hurtPlayer, standUp }))
+  const parts = Object.entries(PARTS).filter(([name]) => !without.includes(name)).map(([, part]) => part.create(W, { emit, draws, earn, reinforce, between, pick, killZombie, hurtPlayer, standUp }))
   const each = (hook, ...args) => { for (const part of parts) part[hook]?.(...args) }
   const through = (hook, value, ...args) => parts.reduce((v, part) => part[hook]?.(v, ...args) ?? v, value)
+  const leapers = createLeapers(W, { emit, hurtPlayer })
+  let muster = null
   const acts = Object.assign({}, ...parts.map(part => part.acts))
+  const overActs = Object.assign({}, ...parts.map(part => part.overActs))
 
-  function begin() {
+  /** `countdown` is how long the squad has before the first wave. */
+  function begin(countdown = 1.1) {
     const spawns = {}
     for (const p of W.players.values()) {
       const [x, z] = SLOTS[p.slot % SLOTS.length]
@@ -75,7 +84,7 @@ export function createCombat(W, { emit = () => {}, ghosts = new Map(), seed = W.
       spawns[p.id] = [x, z]
     }
     W.phase = 'break'
-    W.timer = 1.1
+    W.timer = countdown
     each('begin')
     if (W.lab) {
       loadWave(recipe(W.lab, W.players.size))
@@ -164,6 +173,7 @@ export function createCombat(W, { emit = () => {}, ghosts = new Map(), seed = W.
 
   function shockwave(x, z) {
     for (const e of W.zombies.values()) {
+      if (e.st === 'leap') continue
       const dx = e.x - x, dz = e.z - z
       const d = Math.hypot(dx, dz)
       if (d > SHOCK_R || d < 1e-3) continue
@@ -176,7 +186,7 @@ export function createCombat(W, { emit = () => {}, ghosts = new Map(), seed = W.
       if (e.st === 'atk') {
         e.st = 'walk'
         e.t = 0
-      }
+      } else if (e.st === 'coil') balk(e)
       pushOut(e, Z_RADIUS * TYPES[e.type].scale)
     }
   }
@@ -189,14 +199,20 @@ export function createCombat(W, { emit = () => {}, ghosts = new Map(), seed = W.
     p.up = p.up.slice()
     p.up[i]++
     const { charge } = UPGRADES[i]
-    if (charge) p.windBought = true
+    if (charge) {
+      p.windBought = true
+      p.winds++
+    }
     const getUp = charge && p.state === 'down'
     if (getUp) p.up[i]--
     emit({ k: 'buy', p: p.id, name: p.name, u: i, lvl: p.up[i] })
     if (getUp) secondWind(p)
   }
 
-  function edgeSpawn(n) {
+  const sideOf = ([x, z]) => (z === -17 ? 0 : x === 17 ? 1 : z === 17 ? 2 : 3)
+
+  /** `avoid` is a fence to leave alone, if the wave has another. */
+  function edgeSpawn(n, avoid) {
     const random = draws('place', n)
     const up = [...W.players.values()].filter(p => p.state === 'up')
     const { sides } = W.rec
@@ -204,6 +220,7 @@ export function createCombat(W, { emit = () => {}, ghosts = new Map(), seed = W.
     let best = -1
     for (let tries = 0; tries < 16; tries++) {
       const side = sides && (tries < 10 || forcedEntry()) ? pick(sides, random) : (random() * 4) | 0
+      if (side === avoid && sides?.length !== 1) continue
       const u = between(-15.5, 15.5, random)
       const x = side === 1 ? 17 : side === 3 ? -17 : u
       const z = side === 0 ? -17 : side === 2 ? 17 : u
@@ -219,8 +236,39 @@ export function createCombat(W, { emit = () => {}, ghosts = new Map(), seed = W.
     return canRedrawNextTick ? null : farthest
   }
 
+  /** Squad members rise beside the first of them, along the same fence. */
+  function beside([x, z], n) {
+    const random = draws('squad', n)
+    for (let tries = 0; tries < 12; tries++) {
+      const u = between(-3.5, 3.5, random)
+      const spot = Math.abs(x) === 17 ? [x, clamp(z + u, -15.5, 15.5)] : [clamp(x + u, -15.5, 15.5), z]
+      const crowded = [...W.zombies.values()].some(o => o.st === 'rise' && (o.x - spot[0]) ** 2 + (o.z - spot[1]) ** 2 < 0.8)
+      if (!crowded && circleFree(...spot, 0.6)) return spot
+    }
+    return [x, z]
+  }
+
+  /** Some waves come over one fence together, then leave a gap before the next lot. */
+  function spawnSquad(n) {
+    const { squad, interval, maxAlive } = W.rec
+    const place = n % squad
+    if (place === 0) {
+      // Wait until the whole squad fits, or they would trickle in one at a time.
+      if (W.zombies.size + Math.min(squad, W.queue.length) > maxAlive) return
+      const spot = edgeSpawn(n, n ? sideOf(muster) : -1)
+      if (!spot) return
+      muster = spot
+      const [x, z] = spot
+      emit({ k: 'squad', side: sideOf(spot), at: [r2(x), r2(z)] })
+    }
+    const [x, z] = place ? beside(muster, n) : muster
+    spawnZombie(W.queue.shift(), x, z, n)
+    W.spawnT = place < squad - 1 ? 0.12 : interval * squad * 0.9
+  }
+
   function spawnNext() {
     const n = W.rec.count - W.queue.length
+    if (W.rec.squad) return spawnSquad(n)
     const staged = W.staged > 0
     const mark = staged && STAGED[STAGED.length - W.staged]
     const taken = mark && [...W.players.values()].some(p => (p.x - mark[0]) ** 2 + (p.z - mark[1]) ** 2 < 25)
@@ -238,16 +286,17 @@ export function createCombat(W, { emit = () => {}, ghosts = new Map(), seed = W.
     const hp = Math.round(T.hp * W.rec.hpMul)
     W.zombies.set(id, {
       id, n, type, x, z, rx: x, rz: z, yaw, ryaw: yaw, hp, st: 'rise', t: 0, atkCd: 0.6, vx: 0, vz: 0, stun: 0, struck: false,
+      ...(type === 'leaper' && { leapCd: 0.4, soak: 0, prey: 0 }),
       speed: T.speed * W.rec.speedMul * (slow ? 0.8 : between(0.9, 1.1, draws('speed', n))),
     })
   }
 
-  function damageZombie(id, dmg, head, byId) {
+  function damageZombie(id, dmg, head, byId, stun = head ? 0.3 : 0.14) {
     const z = W.zombies.get(id)
     if (!z) return
     const p = W.players.get(byId)
     z.hp -= through('hit', dmg, z, p, head)
-    z.stun = head ? 0.3 : 0.14
+    z.stun = stun
     earn(p, 10)
     if (z.hp <= 0) killZombie(z, p, head)
   }
@@ -256,18 +305,22 @@ export function createCombat(W, { emit = () => {}, ghosts = new Map(), seed = W.
   function killZombie(z, p, head) {
     W.zombies.delete(z.id)
     let pts = TYPES[z.type].score * (head ? 1.5 : 1)
-    if (p) pts = through('worth', pts, z, p, head)
+    let cash = 0
+    if (p) {
+      cash = Math.round(through('pay', Math.round(pts * (W.rec?.pay ?? 1)), z, p, head))
+      pts = through('worth', pts, z, p, head)
+    }
     pts = Math.round(pts)
     if (p) {
       p.score += pts
-      const share = Math.floor(pts / W.players.size)
+      const share = Math.floor(cash / W.players.size)
       for (const mate of W.players.values()) mate.cash += share
-      p.cash += pts % W.players.size
+      p.cash += cash % W.players.size
       p.kills++
       if (head) p.heads++
     }
     each('killed', z, p, head)
-    emit({ k: 'kill', id: z.id, by: p?.id, head: head ? 1 : 0, pts })
+    emit({ k: 'kill', id: z.id, by: p?.id, head: head ? 1 : 0, pts, cash })
   }
 
   function secondWind(p) {
@@ -278,8 +331,9 @@ export function createCombat(W, { emit = () => {}, ghosts = new Map(), seed = W.
   /** A friend who went away while standing, and may still make it back. */
   const returning = () => [...ghosts.values()].findLast(g => !g.quit && g.player.state === 'up' && W.time - g.left < RECONNECT)
 
-  function hurtPlayer(p, dmg, z) {
+  function hurtPlayer(p, hit, z) {
     if (p.inv > 0 || p.state !== 'up') return
+    const dmg = Math.min(hit, HARDEST_HIT)
     p.hurtT = 0
     emit({ k: 'hurt', p: p.id, from: [r2(z.x), r2(z.z)], dmg: Math.round(dmg) })
     p.damageTaken += Math.min(p.hp, dmg)
@@ -297,8 +351,12 @@ export function createCombat(W, { emit = () => {}, ghosts = new Map(), seed = W.
       p.state = 'down'
       p.bleed = BLEED
       p.revive = 0
-      emit({ k: 'down', p: p.id, name: p.name })
-    } else p.state = 'dead'
+      emit({ k: 'down', p: p.id, name: p.name, type: z.type })
+    } else {
+      p.state = 'dead'
+      W.fell = p.id
+      emit({ k: 'fell', p: p.id, name: p.name, type: z.type, from: [r2(z.x), r2(z.z)] })
+    }
   }
 
   function route(z) {
@@ -309,7 +367,22 @@ export function createCombat(W, { emit = () => {}, ghosts = new Map(), seed = W.
     return flowDir(z.x, z.z, heading)
   }
 
+  function glide(z, dt) {
+    z.x += z.vx * dt
+    z.z += z.vz * dt
+    pushOut(z, Z_RADIUS * TYPES[z.type].scale)
+  }
+
+  /** Braking takes a fast zombie most of a metre, which is further than it has. Take away any speed that would carry it into its target. */
+  function halt(z, ux, uz, room, dt) {
+    const over = z.vx * ux + z.vz * uz - Math.max(0, room) / dt
+    if (over <= 0) return
+    z.vx -= ux * over
+    z.vz -= uz * over
+  }
+
   function stepZombies(dt, ups) {
+    leapers.watch(dt, ups)
     W.flowT -= dt
     if (W.flowT <= 0 && ups.length) {
       goals = ups.map(({ x, z }) => ({ x, z }))
@@ -331,6 +404,10 @@ export function createCombat(W, { emit = () => {}, ghosts = new Map(), seed = W.
         const d2 = (p.x - z.x) ** 2 + (p.z - z.z) ** 2
         if (d2 < bd) { bd = d2; tgt = p }
       }
+      if (z.type === 'leaper' && leapers.step(z, tgt, Math.sqrt(bd), dt, ups)) {
+        if (z.st !== 'leap') glide(z, dt)
+        continue
+      }
       if (!tgt) {
         z.st = 'idle'
         z.vx = damp(z.vx, 0, 6, dt)
@@ -346,11 +423,13 @@ export function createCombat(W, { emit = () => {}, ghosts = new Map(), seed = W.
         }
         if (z.t >= 0.8) { z.st = 'walk'; z.t = 0 }
         z.yaw = angleDamp(z.yaw, Math.atan2(dx, dz), 10, dt)
-        z.vx = damp(z.vx, 0, 8, dt)
-        z.vz = damp(z.vz, 0, 8, dt)
+        // Later on it throws itself into the swing, or nobody who keeps moving would ever be hit.
+        const lunge = !z.struck && d > T.reach * 0.8 ? z.speed * (W.rec.lunge || 0) : 0
+        z.vx = damp(z.vx, (dx / d) * lunge, 8, dt)
+        z.vz = damp(z.vz, (dz / d) * lunge, 8, dt)
       } else {
         z.st = 'walk'
-        if (d < T.reach && z.atkCd <= 0) {
+        if (d < T.reach && z.atkCd <= 0 && z.type !== 'leaper') {
           z.st = 'atk'
           z.t = 0
           z.struck = false
@@ -365,7 +444,7 @@ export function createCombat(W, { emit = () => {}, ghosts = new Map(), seed = W.
         }
         let sx = 0, sz = 0
         for (const o of list) {
-          if (o === z || o.st === 'rise') continue
+          if (o === z || o.st === 'rise' || o.st === 'leap') continue
           const ox = z.x - o.x, oz = z.z - o.z
           const od2 = ox * ox + oz * oz
           if (od2 < 0.81 && od2 > 1e-6) {
@@ -383,9 +462,8 @@ export function createCombat(W, { emit = () => {}, ghosts = new Map(), seed = W.
         if (d < 3) z.yaw = angleDamp(z.yaw, Math.atan2(dx, dz), 8, dt)
         else if (Math.abs(z.vx) + Math.abs(z.vz) > 0.05) z.yaw = angleDamp(z.yaw, Math.atan2(z.vx, z.vz), 8, dt)
       }
-      z.x += z.vx * dt
-      z.z += z.vz * dt
-      pushOut(z, Z_RADIUS * T.scale)
+      if (!W.lab) halt(z, dx / d, dz / d, d - P_RADIUS - Z_RADIUS * T.scale, dt)
+      glide(z, dt)
     }
   }
 
@@ -456,7 +534,8 @@ export function createCombat(W, { emit = () => {}, ghosts = new Map(), seed = W.
 
   /** Do what a player asked for: solo, as host, from a guest's message or from a bot. */
   function act(p, name, value) {
-    if (Object.hasOwn(acts, name) && (W.phase === 'wave' || W.phase === 'break')) acts[name](p, value)
+    const allowed = W.phase === 'over' ? overActs : W.phase === 'wave' || W.phase === 'break' ? acts : {}
+    if (Object.hasOwn(allowed, name)) allowed[name](p, value)
   }
 
   return { begin, stepWorld, damageZombie, buyUpgrade, act, spawnNear, respawn, arrive }

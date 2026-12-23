@@ -8,3 +8,6 @@ S1 to S3 are `drive survival` on a standard build with fresh records.
 - **S4 First-run hints:** `uv run --script tools/look-dead-air.py opening --out output/look`. `opening-move` says how to move, `opening-fire` how to shoot, and `opening-done` shows neither after a kill.
 
 Enter in the room code field submits a join request. A record already saved before the first run cannot prove this run wrote it. If the opening shot misses, inspect `first-wave` and the failure screen.
+
+- **First-run hints:** `look-dead-air.py opening --out output/look` must show `opening-move` and `opening-fire`, and neither hint in `opening-done` after a kill.
+- **Results card:** `drive debrief` earns at least $400, then stands still and loses. `advice` must name the cash left, and **R** starts a new run at once.

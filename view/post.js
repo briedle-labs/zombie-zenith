@@ -8,9 +8,9 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { camera, renderer, scene } from './stage.js'
 
 const GradeShader = {
-  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uHurt: { value: 0 }, uLow: { value: 0 }, uDead: { value: 0 }, uAspect: { value: 1 } },
+  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uHurt: { value: 0 }, uLow: { value: 0 }, uBeat: { value: 0 }, uDead: { value: 0 }, uAspect: { value: 1 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime; uniform float uHurt; uniform float uLow; uniform float uDead; uniform float uAspect;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime; uniform float uHurt; uniform float uLow; uniform float uBeat; uniform float uDead; uniform float uAspect;
     varying vec2 vUv;
     void main(){
       vec2 c = vUv - 0.5;
@@ -30,7 +30,7 @@ const GradeShader = {
       col = mix(col, vec3(lum) * vec3(1.06, 0.93, 0.9), clamp(uLow * 0.6 + uDead * 0.85, 0.0, 1.0));
       float r = length(c * vec2(uAspect, 1.0));
       col *= 1.0 - smoothstep(0.50, 1.15, r) * (0.30 + uDead * 0.45);
-      col += vec3(0.42, 0.015, 0.0) * smoothstep(0.3, 0.95, r) * (uHurt * 0.8 + uLow * (0.25 + 0.15 * sin(uTime * 6.0)));
+      col += vec3(0.42, 0.015, 0.0) * smoothstep(0.3, 0.95, r) * (uHurt * 0.8 + uLow * (0.12 + 0.3 * uBeat));
       // Grain hides banding in the night sky.
       vec3 h = fract(gl_FragCoord.xyx * 0.1031 + fract(uTime)); h += dot(h, h.yzx + 33.33); float n = fract((h.x + h.y) * h.z);
       col += (n - 0.5) * (0.0012 + 0.006 * smoothstep(0.0, 0.15, lum));

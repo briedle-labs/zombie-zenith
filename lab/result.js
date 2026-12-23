@@ -1,3 +1,4 @@
+import { titles } from '../debrief.js'
 import { encodeSetup } from '../lab.js'
 
 export const TICK = 1 / 60
@@ -33,5 +34,7 @@ export function scorecard(world, ticks) {
 export function runcard(world, ticks, seed) {
   const outcome = world.phase === 'over' ? 'wipe' : world.phase === 'break' ? 'survived' : 'timeout'
   const cleared = outcome === 'survived' ? world.wave : Math.max(0, world.wave - 1)
-  return { seed, mode: world.mode, outcome, wave: world.wave, cleared, ticks, seconds: ticks * TICK, transmissions: world.tx, ...rows(world) }
+  const { team, players } = rows(world)
+  titles([...world.players.values()], world.wave, world.fell).forEach((title, i) => { players[i].title = title })
+  return { seed, mode: world.mode, outcome, wave: world.wave, cleared, ticks, seconds: ticks * TICK, transmissions: world.tx, team, players }
 }

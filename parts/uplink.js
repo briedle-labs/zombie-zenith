@@ -15,6 +15,8 @@ export function create(W, { emit, earn, reinforce, draws, pick }) {
       if (W.mode === 'uplink') W.zone = { x: 0, z: 0, charge: 0, hot: 0 }
     },
     worth: (points, z, p) => (inZone(p) ? points * 2 : points),
+    // Saved Lab challenges keep the double cash they were made with.
+    pay: (cash, z, p) => (W.lab && inZone(p) ? cash * 2 : cash),
     step(dt, up) {
       const zn = W.zone
       if (!zn) return

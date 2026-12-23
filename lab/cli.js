@@ -8,7 +8,7 @@ import { fights } from './jobs.js'
 import { playRuns } from './pool.js'
 import { mean, search } from './search.js'
 
-const help = `Dead Air • Combat Lab
+const help = `Zombie Zenith • Combat Lab
 
   node lab/cli.js run --preset pincer --players 2 --runs 20
   node lab/cli.js compare --wave 5 --players 2 --seed 731 --runs 100
@@ -97,7 +97,7 @@ async function wholeRuns(command, v) {
     })
     if (v.json) return console.log(JSON.stringify(report))
     const { found, usual, pairs } = report.check
-    console.log(`Dead Air · ${players} × ${profile} · ${mode} · ${runs} new seeds, up to wave ${waves}`)
+    console.log(`Zombie Zenith · ${players} × ${profile} · ${mode} · ${runs} new seeds, up to wave ${waves}`)
     for (const [label, plan, results] of [['Found', report.best, found], ['Usual', report.usual, usual]]) {
       console.log(`${label}  ${mean(results.map(r => r.cleared)).toFixed(1)} waves cleared\n   ${habits(plan)}\n   Buy ${armory(plan.buys)}`)
     }
@@ -112,7 +112,7 @@ async function wholeRuns(command, v) {
   if (v.json) return console.log(JSON.stringify({ profile, players, mode, waves, results }))
   const cleared = results.map(r => r.cleared).sort((a, b) => a - b)
   const total = field => results.reduce((s, r) => s + r.team[field], 0)
-  console.log(`Dead Air · ${players} player${players === 1 ? '' : 's'} · ${[profile].flat().join(', ')} · ${mode} · seeds from ${seed}`)
+  console.log(`Zombie Zenith · ${players} player${players === 1 ? '' : 's'} · ${[profile].flat().join(', ')} · ${mode} · seeds from ${seed}`)
   console.log(`Waves cleared: ${mean(cleared).toFixed(1)} on average, from ${cleared[0]} to ${cleared.at(-1)}`)
   console.log(`${results.filter(r => r.outcome === 'survived').length}/${runs} still standing after wave ${waves} · ${total('downs')} downs · ${total('rescues')} rescues`)
 }
@@ -159,7 +159,7 @@ async function main() {
   const report = tally(await Array.fromAsync(fights(input, options)))
   const experiment = { players: options.players, controller: v.agent ?? v.profile ?? 'steady' }
   if (v.json) return console.log(JSON.stringify({ ...experiment, ...report }))
-  console.log(`Dead Air · ${experiment.players} player${experiment.players === 1 ? '' : 's'} · ${experiment.controller} · first seed ${input.seed}`)
+  console.log(`Zombie Zenith · ${experiment.players} player${experiment.players === 1 ? '' : 's'} · ${experiment.controller} · first seed ${input.seed}`)
   if (!v.agent && (input.cash || options.against?.cash) && [profile].flat().some(p => !CREWS[p] && !PROFILES[p]?.buys)) {
     console.log('Casual, Steady and Sharp bots do not spend cash. Choose their starting gear directly.')
   }

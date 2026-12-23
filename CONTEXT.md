@@ -1,4 +1,4 @@
-# Dead Air
+# Zombie Zenith
 
 Players face waves of zombies at a mountain radio station. The zombies hunt the players themselves.
 
@@ -11,6 +11,34 @@ One attempt by a player or team to survive successive zombie waves. Starting ove
 **Zombie wave**
 
 One group of attackers within a run. The team clears the wave when it kills the last zombie in that group.
+
+**Squad of zombies**
+
+A few zombies that climb the same fence together, followed by a gap. Waves arrive this way from wave 9. Players on one team are also a squad, so say "zombie squad" when both could be meant.
+
+**Leaper**
+
+A zombie that crouches, shrieks and jumps to where its target is heading. It never swipes. Turning back after the shriek makes it miss.
+
+**The Pack**
+
+Every fifth wave from the eighth. Only Leapers come. Clearing it overclocks every gun and refills the bought ones.
+
+**Drop**
+
+Something a dead zombie leaves behind, from wave 3. Whoever runs over it helps the whole squad. A medkit is not a drop.
+
+**Locker**
+
+A lit box in the yard that sells one gun, and then the ammo for it.
+
+**The Mast**
+
+The tower at the north fence. From the break after wave 5 a player can hold E under it to buy AMPLIFY.
+
+**AMPLIFY**
+
+A pass at the Mast that makes every gun a player carries hit harder for the rest of the run. Each pass costs more than the last, and there is always another.
 
 **Combat Lab**
 

@@ -168,3 +168,17 @@ test('a returning starter keeps the same run, a late reinforcement cannot inheri
   c.card.id = a.card.id
   assert.equal(trio.packet(world).record, null)
 })
+
+test('a refresh in the middle of a run is not paid twice, and junk in its place is ignored', () => {
+  const before = new Career(null)
+  before.advance('run', 3, { kills: 40, rescues: 1, clears: 2 })
+  const after = new Career(before.save())
+  after.resume(JSON.parse(JSON.stringify(before.counted())))
+  after.advance('run', 3, { kills: 41, rescues: 1, clears: 2 })
+  assert.deepEqual([after.me.kills, after.me.rescues, after.me.clears], [41, 1, 2])
+  for (const junk of [null, 'x', [null], [['run']], [['run', { kills: -1, rescues: 0, clears: 0 }]]]) {
+    const career = new Career(null)
+    career.resume(junk)
+    assert.equal(career.runs.size, 0)
+  }
+})

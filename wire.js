@@ -1,16 +1,16 @@
-import { TYPES, UPGRADES, r2 } from './rules.js'
+import { TYPES, UPGRADES, WEAPONS, r2 } from './rules.js'
 import { newPlayer } from './combat.js'
 import * as PARTS from './parts/index.js'
 
-/** Raise this when two builds could no longer read each other's messages. The host turns other builds away. */
-export const PROTOCOL = 2
+/** Raise this when two builds could no longer read each other's messages. The host and the guest both check it. */
+export const PROTOCOL = 3
 
 const CALLSIGNS = ['KESTREL', 'ECHO', 'VOLT', 'RAVEN', 'DELTA', 'MOTH', 'LYNX', 'ONYX', 'SABLE', 'TALON']
 export const randomName = () => CALLSIGNS[(Math.random() * CALLSIGNS.length) | 0]
 export const cleanName = s => String(s || '').toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 10) || randomName()
 
 const PSTATES = ['up', 'down', 'dead']
-const ST_IDS = ['rise', 'walk', 'atk', 'idle']
+const ST_IDS = ['rise', 'walk', 'atk', 'idle', 'coil', 'leap', 'land']
 const TYPE_IDS = Object.keys(TYPES)
 
 const flag = [v => (v ? 1 : 0), v => v === 1]
@@ -39,6 +39,10 @@ const PLAYER = {
   ready: ['rd', ...flag],
   up: ['u', undefined, (v, p) => (Array.isArray(v) && v.length === UPGRADES.length ? v.map(number) : p.up)],
   windBought: ['wb', ...flag],
+  winds: ['wn', ...count],
+  amp: ['am', ...count],
+  gun: ['gn', ...count, v => (WEAPONS[v] ? +v : 0)],
+  held: ['hl', ...count, v => (WEAPONS[v] ? +v : 0)],
   oc: ['oc', r2],
   revive: ['rv', r2],
   bleed: ['bl', r2],
@@ -77,8 +81,9 @@ export function unpack(W, s) {
       W.zombies.set(id, e)
     }
     if (e.hp > hp) e.pdmg = Math.max(0, e.pdmg - (e.hp - hp))
+    const was = e.st
     Object.assign(e, { x, z, yaw, hp, st: ST_IDS[st] || 'walk' })
-    if (Math.abs(e.t - t) > 0.25) e.t = t
+    if (e.st !== was || Math.abs(e.t - t) > 0.25) e.t = t
   }
   for (const id of W.zombies.keys()) if (!seen.has(id)) W.zombies.delete(id)
   seen.clear()
@@ -90,6 +95,7 @@ export function unpack(W, s) {
       Object.assign(p, { rx: row.x, rz: row.z, ryaw: row.y })
       W.players.set(row.i, p)
     }
+    if (row.n !== p.name) p.name = cleanName(row.n)
     for (const [field, [key, , receive]] of Object.entries(PLAYER)) p[field] = (receive ?? number)(row[key], p)
   }
   for (const id of W.players.keys()) if (!seen.has(id)) W.players.delete(id)

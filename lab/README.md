@@ -14,6 +14,8 @@ The command prints a setup code for each side of a split result when one exists.
 
 Keep the build, setup, controller, squad size and tick limit with each experiment. A setup code carries the mode, wave, seed, enemy counts, entry, pace, gear and cash. The game remembers the last setup you used on that browser. A code contains no personal data. The four-character code for joining friends is separate.
 
+Lab fights play the waves their codes were saved with. They have no Leapers, zombie squads, drops, gun lockers or Mast. Whole runs, below, have all of them.
+
 ## Build unusual fights
 
 ```sh
@@ -37,7 +39,7 @@ node lab/cli.js --help
 node lab/cli.js survive --profile rookie,medic --runs 20 --jobs 3
 ```
 
-`survive` starts at wave 1 and plays until the squad falls or clears `--waves` (25 unless you change it). Players earn cash, shop between waves and get back up when a wave is cleared, as they do in the game. Waves keep getting harder after 25, so raise `--waves` to 50 to see where a strong squad falls. It reports waves cleared, downs and rescues. A seed fixes the encounters.
+`survive` starts at wave 1 and plays until the squad falls or clears `--waves` (25 unless you change it). Players earn cash, shop between waves and get back up when a wave is cleared, as they do in the game. Waves never stop getting harder, so raise `--waves` to 50 to see where a strong squad falls. It reports waves cleared, downs and rescues. A seed fixes the encounters.
 
 | Profile | How it plays |
 | --- | --- |
@@ -47,6 +49,17 @@ node lab/cli.js survive --profile rookie,medic --runs 20 --jobs 3
 | **medic** | Stays near a teammate and goes for every rescue, safe or not. |
 
 Give one name per player, one name for the whole squad, or **mixed** for one of each. These four only know about enemies on screen, within earshot or seen in the last moment. The three skill profiles see in every direction, so they do better than a person with the same aim. The numbers behind each profile are our guesses until we have scores from real players.
+
+## Check the balance
+
+```sh
+node lab/balance.js
+node lab/balance.js --row D
+```
+
+This plays about 860 whole runs with every kind of player, and one line says whether each question about the game's difficulty has the right answer. It exits with 1 if one does not. It takes about 5 minutes on four cores. `--jobs` sets how many cores to use, and `--runs 20` plays only the first 20 seeds of each set for a quick look. Seeds start at 5000, so two builds meet the same encounters. The knobs to turn are `TIDE` in [tide.js](../parts/tide.js), `LOUDER` in [mast.js](../parts/mast.js), `PER_WAVE` in [drops.js](../parts/drops.js) and each `reserve` in [rules.js](../rules.js). Never tune with waves 1 to 7.
+
+`playRun({ drops: false })` and `playRun({ lockers: false })` leave that part out. They exist for this check only.
 
 ## Look for a better plan
 
@@ -84,13 +97,14 @@ console.log(fight.result())
 
 This first attacker rises in front of you. The example waits for it to start walking, then fires straight ahead. Each call to `step` takes one action per seat and advances one tick. Omit the actions to run the configured controllers. Call `run(setupOrCode, options)` from the same module to play the entire fight.
 
-`observe(slot)` returns a copy of the current tick, time, phase, wave, remaining count, player, allies, enemies, crates, Uplink zone and `spot`, the nearest thing to hold E on. Slots start at zero. The player is `view.me`. Scripts can see enemies behind cover. Built-in bots check sight lines. A shot still has to clear obstacles and hit an enemy.
+`observe(slot)` returns a copy of the current tick, time, phase, wave, remaining count, player, allies, enemies, crates, Uplink zone and `spot`, the nearest thing to hold E on. `errands` lists the places a rule piece thinks this player might walk to, such as a locker, the Mast or a drop, as `{ x, z, hold, want }`. Slots start at zero. The player is `view.me`. Scripts can see enemies behind cover. Built-in bots check sight lines. A shot still has to clear obstacles and hit an enemy.
 
 | Optional action | Meaning |
 | --- | --- |
 | `forward`, `strafe` | Movement direction from −1 to 1. Positive moves forward or right. The simulation converts these to keyboard directions. |
 | `yaw`, `pitch` | Absolute angles in radians. Zero looks north. Positive yaw turns left and positive pitch looks up. |
 | `fire`, `aim`, `sprint`, `reload`, `revive` | Boolean controls for this tick. Hold revive near a downed teammate, or at a `spot`. |
+| `swap` | Boolean. Bring up the other gun, if the player has bought one. |
 | `buy` | Armory index 0–5. The player must have enough cash. Second Wind sells out once bought, until the squad clears a wave. |
 | `act` | `[name, value]`, a one-off request that a rule piece answers. |
 
