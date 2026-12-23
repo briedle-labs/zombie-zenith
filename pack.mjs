@@ -1,10 +1,11 @@
 import {build} from 'esbuild'
 import {mkdirSync, readFileSync, readdirSync, writeFileSync, existsSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
+import {askOldAddress} from './moved.js'
 
 process.chdir(fileURLToPath(new URL('.', import.meta.url)))
 const read = path => readFileSync(path, 'utf8')
-// A copy for tools/look-dead-air.py, which can put any scene in front of the camera.
+// A copy for tools/look-zombie-zenith.py, which can put any scene in front of the camera.
 const staged = process.argv.includes('--stage')
 const source = staged ? { stdin: { contents: read('game.js') + read('tools/look-stage.js'), resolveDir: '.' } } : { entryPoints: ['game.js'] }
 const {outputFiles, metafile} = await build({
@@ -36,15 +37,15 @@ if (!template.includes('<!-- GAME -->') || !template.includes('<!-- LAB -->')) t
 const html = template.replace('</head>', () => '<style>' + fonts + read('lab/controls.css') + looks + '</style></head>')
   .replace('<!-- LAB -->', () => read('lab/controls.html'))
   .replace('<!-- GAME -->', () => '<script>' + outputFiles[0].text + '</script>\n<!--\n' + notices.replaceAll('-->', '-- >') + '\n-->')
-const out = staged ? 'output/look.html' : 'Dead Air.html'
+const out = staged ? 'output/look.html' : 'Zombie Zenith.html'
 if (staged) mkdirSync('output', { recursive: true })
 writeFileSync(out, html)
 if (process.argv.includes('--site')) {
-  const site = 'https://dead-air-game.pages.dev/'
+  const site = 'https://zombie-zenith.pages.dev/'
   const card = [
     ['og:title', 'Zombie Zenith'], ['og:description', 'Survive the night at a mountain radio station. One to four players. Opens in your browser on a computer.'],
     ['og:type', 'website'], ['og:url', site], ['og:image', site + 'preview.jpg'], ['og:image:width', '1200'], ['og:image:height', '630'],
   ].map(([property, content]) => `<meta property="${property}" content="${content}">`)
-  writeFileSync('site/index.html', html.replace('<title>', () => ['<meta name="robots" content="noindex">', '<meta name="twitter:card" content="summary_large_image">', ...card, '<title>'].join('\n')))
+  writeFileSync('site/index.html', html.replace('<title>', () => [`<script>(${askOldAddress})()</script>`, '<meta name="robots" content="noindex">', '<meta name="twitter:card" content="summary_large_image">', ...card, '<title>'].join('\n')))
 }
 console.log(out, Buffer.byteLength(html), 'bytes')

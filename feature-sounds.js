@@ -1,6 +1,6 @@
 /**
  * Sounds for the pieces in `screen/`. They live here, away from pages and meshes, so tests and
- * tools/hear-dead-air.py can play them. Each one gets the kit from sound.js first.
+ * tools/hear-zombie-zenith.py can play them. Each one gets the kit from sound.js first.
  */
 
 const metal = (kit, o, t, notes) => { for (const [freq, dur, gain] of notes) kit.tone(o, t, dur, { freq: freq * kit.rnd(0.985, 1.015), gain, attack: 0.001 }) }

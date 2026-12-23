@@ -1,4 +1,4 @@
-// Runs inside the browser for hear-dead-air.py. `make()` returns a fresh copy of the game's own sound code.
+// Runs inside the browser for hear-zombie-zenith.py. `make()` returns a fresh copy of the game's own sound code.
 const RATE = 48000
 const at = (bearing, d) => { const r = bearing * Math.PI / 180; return [Math.sin(r) * 0.8, 1 / (1 + d * 0.16), d, Math.cos(r)] }
 const several = (n, gap, f) => t => Array.from({ length: n }, (_, i) => [t + i * gap, () => f(i)])

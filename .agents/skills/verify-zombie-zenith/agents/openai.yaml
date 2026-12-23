@@ -1,3 +1,3 @@
 interface:
-  display_name: "Verify Dead Air"
+  display_name: "Verify Zombie Zenith"
   short_description: "Play the packaged game and check solo and co-op behavior"

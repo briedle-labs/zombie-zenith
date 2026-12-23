@@ -25,6 +25,7 @@ import { TOO_CLOSE, ghostOpacity, labelShows, tipFits } from './screen/clear.js'
 import { nextMode, votes } from './parts/again.js'
 import { advice } from './debrief.js'
 import { inviteLink, invitedRoom, typedRoom } from './invite.js'
+import { takeRecords } from './moved.js'
 import { claimSeat } from './seat.js'
 import { Career, RoomBoard, friendCard, progress } from './career.js'
 import { mountFriendsBoard } from './career-ui.js'
@@ -63,6 +64,7 @@ const keep = area => ({
     } catch { return false }
   },
 })
+takeRecords()
 const store = keep(() => localStorage)
 /** Survives a refresh and belongs to this tab alone. */
 const tab = keep(() => sessionStorage)

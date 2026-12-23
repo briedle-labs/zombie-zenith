@@ -10,7 +10,7 @@ import { fights } from './jobs.js'
 
 const last = 2 ** 32 - 1
 const one = { wave: 1, mix: [1, 0, 0], seed: last - 2 }
-const dir = mkdtempSync(join(tmpdir(), 'dead-air-jobs-'))
+const dir = mkdtempSync(join(tmpdir(), 'zombie-zenith-jobs-'))
 after(() => rmSync(dir, { recursive: true, force: true }))
 
 function policy(name, source) {

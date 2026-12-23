@@ -23,7 +23,7 @@ from pathlib import Path
 from playwright.sync_api import Page, sync_playwright
 
 HERE = Path(__file__).resolve().parent
-spec = importlib.util.spec_from_file_location("drive", HERE / "control-dead-air.py")
+spec = importlib.util.spec_from_file_location("drive", HERE / "control-zombie-zenith.py")
 drive = importlib.util.module_from_spec(spec)
 sys.modules["drive"] = drive
 spec.loader.exec_module(drive)
@@ -95,7 +95,7 @@ def gpu(slots: int) -> Generator[None, None, None]:
     kernel.WaitForSingleObject.argtypes = [win.HANDLE, win.DWORD]
     kernel.CloseHandle.argtypes = kernel.ReleaseMutex.argtypes = [win.HANDLE]
     # Windows frees a mutex when its owner is killed. A semaphore would lose that share for good.
-    gates = [kernel.CreateMutexW(None, False, rf"Local\DeadAirLook{i}") for i in range(PICTURE_SLOTS)]
+    gates = [kernel.CreateMutexW(None, False, rf"Local\ZombieZenithLook{i}") for i in range(PICTURE_SLOTS)]
     held: list[int] = []
     deadline = time.monotonic() + 480
     try:
@@ -238,7 +238,7 @@ def photograph_staged(page: Page, scene: str, out: Path, only: str, counts: dict
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("scenes", nargs="+", help=f"any of {', '.join(SCENES)}")
-    parser.add_argument("--file", type=Path, default=HERE.parent / "Dead Air.html")
+    parser.add_argument("--file", type=Path, default=HERE.parent / "Zombie Zenith.html")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--time", type=float, default=0, metavar="SECONDS", help="time frames in bot fights, uncapped")
     parser.add_argument("--size", default="1600x900", help="window size, WIDTHxHEIGHT")

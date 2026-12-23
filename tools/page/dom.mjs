@@ -91,7 +91,7 @@ export function installPage({ storage = {}, session = {}, hash = '' }) {
   })
   const frames = []
   Object.assign(globalThis, {
-    document: doc, window: win, location: { href: 'https://dead-air-game.pages.dev/' + hash, hash },
+    document: doc, window: win, location: { href: 'https://zombie-zenith.pages.dev/' + hash, hash },
     localStorage: kept(storage), sessionStorage: kept(session), requestAnimationFrame: draw => frames.push(draw),
     Option: class {}, OffscreenCanvas: El, confirm: () => true,
     Worker: class { constructor() { setInterval(() => this.onmessage?.(), 50).unref() } },

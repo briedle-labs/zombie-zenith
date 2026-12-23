@@ -64,7 +64,7 @@ async function main(commit) {
   const here = resolve(fileURLToPath(new URL('..', import.meta.url)))
   const git = (...args) => execFileSync('git', args, { cwd: here, encoding: 'utf8' }).trim()
   const base = git('rev-parse', '--short', commit ?? git('merge-base', 'HEAD', 'origin/main'))
-  const old = mkdtempSync(join(tmpdir(), 'dead-air-golden-'))
+  const old = mkdtempSync(join(tmpdir(), 'zombie-zenith-golden-'))
   try {
     git('archive', '--format=tar', '-o', join(old, 'old.tar'), base)
     execFileSync('tar', ['-xf', 'old.tar'], { cwd: old })

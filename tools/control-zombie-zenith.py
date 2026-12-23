@@ -30,7 +30,7 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
 ROOT = Path(__file__).resolve().parents[1]
 WINDOWS = sys.platform == "win32"
-EVIDENCE = Path(os.environ["LOCALAPPDATA"] if WINDOWS else Path.home() / ".cache") / "dead-air-verify"
+EVIDENCE = Path(os.environ["LOCALAPPDATA"] if WINDOWS else Path.home() / ".cache") / "zombie-zenith-verify"
 # A cloud worker has no graphics card, so Chrome draws on the processor there.
 CHROME = {"channel": "chrome"} if WINDOWS else {"executable_path": shutil.which("google-chrome")}
 GRAPHICS = [] if WINDOWS else ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
@@ -136,7 +136,7 @@ def playtest_slot() -> Generator[None, None, None]:
     kernel.CreateMutexW.restype = win.HANDLE
     kernel.CreateMutexW.argtypes = [ctypes.c_void_p, win.BOOL, win.LPCWSTR]
     kernel.CloseHandle.argtypes = kernel.ReleaseMutex.argtypes = [win.HANDLE]
-    gate = kernel.CreateMutexW(None, True, r"Local\DeadAirPlaytest")
+    gate = kernel.CreateMutexW(None, True, r"Local\ZombieZenithPlaytest")
     if not gate:
         raise ctypes.WinError(ctypes.get_last_error())
     try:
@@ -1303,7 +1303,7 @@ def rejoin(pages: list[Page], proof: Proof) -> None:
     host.locator("#btnHost").click()
     code = host.locator("#codeText")
     expect(code).to_have_text(re.compile("^[A-Z0-9]{4}$"), timeout=limit(20000))
-    link = "https://dead-air-game.pages.dev/#" + code.inner_text()
+    link = "https://zombie-zenith.pages.dev/#" + code.inner_text()
     proof.log("BRAVO pastes a whole invite link into the code box")
     field = guest.get_by_label("Room code")
     field.fill(link)
@@ -1630,7 +1630,7 @@ def main() -> int:
     url = getattr(args, "url", None)
     if url and journey != "invite":
         parser.error("--url only applies to drive invite")
-    game = (args.file or ROOT / "Dead Air.html").resolve()
+    game = (args.file or ROOT / "Zombie Zenith.html").resolve()
     proof = Proof(journey)
     proof.log(f"Arguments {sys.argv[1:]}")
     result = 1
@@ -1653,7 +1653,7 @@ def main() -> int:
             ]
             require(
                 game.is_file() and all(f.stat().st_mtime_ns <= game.stat().st_mtime_ns for f in inputs),
-                "Missing or stale Dead Air.html. Run npm ci and npm run build.",
+                "Missing or stale Zombie Zenith.html. Run npm ci and npm run build.",
             )
         digest = hashlib.sha256(game.read_bytes()).hexdigest()
         proof.log(f"{game} SHA256 {digest}")

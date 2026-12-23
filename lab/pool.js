@@ -2,7 +2,7 @@ import { availableParallelism } from 'node:os'
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads'
 import { playRun } from './runner.js'
 
-const POOL = 'dead-air-runs'
+const POOL = 'zombie-zenith-runs'
 
 /** Play full runs on up to `jobs` cores. Results come back in the order of `tasks`, whatever the job count. */
 export async function playRuns(tasks, { jobs = 1 } = {}) {

@@ -52,9 +52,9 @@ export const sounds = {
 - `outside` is for the yard. `round: true` places it all the way round the head, for things that can kill you. `out` is for the player's own hands and menus. `inside` is for their body. `station` is the tower's loudspeaker, for news the whole squad gets.
 - `voice(type, place, when, id)` speaks in a zombie's voice. Add a new enemy with `kit.voices.leaper = { takes, rate, gain, colour, bright }`.
 - `sfx.leaperCoil`, `leaperShriek` and `leaperLand`, and `sfx.linemanStep`, `linemanRoar`, `linemanAim` and `linemanCrash` are ready to use.
-- Put the sounds themselves in `feature-sounds.js`, so `tools/hear-dead-air.py` can play them. Add `--only` and `--without` to check that one still stands clear in `wave20`.
+- Put the sounds themselves in `feature-sounds.js`, so `tools/hear-zombie-zenith.py` can play them. Add `--only` and `--without` to check that one still stands clear in `wave20`.
 - A gun is a recipe in `gun-sounds.js`. Play it with `sfx.shot(power, kind)` and `sfx.remoteShot(place, kind)`.
-- Recordings need a CC0 page and a row in [sounds.md](sounds.md). Listen with `tools/hear-dead-air.py`.
+- Recordings need a CC0 page and a row in [sounds.md](sounds.md). Listen with `tools/hear-zombie-zenith.py`.
 
 ## Keys
 
@@ -99,4 +99,4 @@ Raise `PROTOCOL` in `wire.js` when an older build could no longer read a snapsho
 | Rooms | `game.js` onHostMessage and onClientMessage, `net.js` |
 | Results and title | `screen/results.js`, `game.js` showOver, updateOver and setScreen, `index.html` |
 
-Before you finish, run `npm test`, `node lab/golden.js` to prove existing fights are unchanged, and the [playtests](../.claude/skills/verify-dead-air/SKILL.md).
+Before you finish, run `npm test`, `node lab/golden.js` to prove existing fights are unchanged, and the [playtests](../.claude/skills/verify-zombie-zenith/SKILL.md).

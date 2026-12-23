@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<!-- The old address. Sends players to the new one with the records this browser saved here. See moved.js. To publish:
+     npx wrangler@4 pages deploy moved --project-name dead-air-game --branch main --commit-dirty=true -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<meta property="og:title" content="Zombie Zenith">
+<meta property="og:description" content="Survive the night at a mountain radio station. One to four players. Opens in your browser on a computer.">
+<meta property="og:url" content="https://zombie-zenith.pages.dev/">
+<meta property="og:image" content="https://zombie-zenith.pages.dev/preview.jpg">
+<title>Zombie Zenith has moved</title>
+<script>
+  // null says the records couldn't be read, so the new address asks again next time.
+  let saved = null
+  try {
+    saved = Object.fromEntries(Object.entries(localStorage).filter(([key]) => key.startsWith('deadair.')))
+  } catch {}
+  const room = /^#\w{4}$/.test(location.hash) ? location.hash.slice(1) : ''
+  location.replace('https://zombie-zenith.pages.dev/#moved=' + room + '.' + encodeURIComponent(JSON.stringify(saved)))
+</script>
+<body style="background:#0b0f14;color:#eee;font:18px sans-serif;text-align:center;padding-top:30vh">
+<p>Dead Air is now <a style="color:#ff6a3d" href="https://zombie-zenith.pages.dev/">Zombie Zenith</a>.</p>

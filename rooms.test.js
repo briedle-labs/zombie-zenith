@@ -6,7 +6,8 @@ import { hostRoom, join, knock, playing, tab } from './tools/page/tab.mjs'
 const roster = `return [...G.W.players.values()].map(p => [p.id, p.name, p.up.join(''), p.cash, p.score, p.kills])`
 const wipe = `for (const p of G.W.players.values()) p.state = 'dead'; await until(() => G.screen === 'over')`
 
-describe('rooms', { concurrency: 4 }, () => {
+// The page's clock runs fast, so a player starved of processor time looks like one who dropped. Two at a time leaves room.
+describe('rooms', { concurrency: 2 }, () => {
   test('a refresh gives back the seat, gear and score, under the new callsign, and pays no XP twice', async t => {
     const [host, guest] = await playing(t, ['KILO'])
     await host.run(`G.W.wave = 9; Object.assign(G.W.players.get(2), { up: [3, 4, 2, 1, 1, 1], gun: 1, cash: 2400, score: 21000, kills: 140 })`)
@@ -78,12 +79,13 @@ describe('rooms', { concurrency: 4 }, () => {
     const [host, guest] = await playing(t, ['KILO'])
     await host.run('G.W.wave = 12; await sleep(200)')
     await host.run(wipe)
+    const wave = String(await host.run('return G.W.wave'))
     await guest.run(`await until(() => G.screen === 'over')`)
     const late = await join(t, host, 'LATE')
     await late.run(`await until(() => G.screen === 'over')`)
     const saved = `return [page.storage['deadair.best.survival.room'], $('overBest').textContent]`
     assert.deepEqual(await late.run(saved), [undefined, 'WAITING FOR THE HOST TO START THE NEXT RUN'])
-    assert.deepEqual(await guest.run(saved), ['12', 'NEW BEST · WAVE 12'])
+    assert.deepEqual(await guest.run(saved), [wave, 'NEW BEST · WAVE ' + wave])
 
     await host.run(`$('btnOverQuit').click()`)
     await guest.run(`await until(() => $('btnAgain').textContent === 'The host closed the room')`)
@@ -146,7 +148,7 @@ describe('rooms', { concurrency: 4 }, () => {
   test('a whole invite link works in the code box, and a code nobody can have never connects', async t => {
     const page = await tab(t)
     const type = text => page.run(`$('joinCode').value = '${text}'; $('joinCode').fire('input'); return $('joinCode').value`)
-    assert.equal(await type('https://dead-air-game.pages.dev/#k7qx'), 'K7QX')
+    assert.equal(await type('https://zombie-zenith.pages.dev/#k7qx'), 'K7QX')
     await type('HOST')
     assert.deepEqual(await page.run(`$('joinForm').fire('submit'); return [G.screen, $('menuMsg').textContent]`),
       ['menu', 'Check the code. Room codes never use I, L, O, 0 or 1.'])

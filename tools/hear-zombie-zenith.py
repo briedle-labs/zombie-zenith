@@ -18,13 +18,13 @@ import numpy as np
 from playwright.sync_api import sync_playwright
 
 HERE = Path(__file__).resolve().parent
-spec = importlib.util.spec_from_file_location("drive", HERE / "control-dead-air.py")
+spec = importlib.util.spec_from_file_location("drive", HERE / "control-zombie-zenith.py")
 drive = importlib.util.module_from_spec(spec)
 sys.modules["drive"] = drive
 spec.loader.exec_module(drive)
 
 RATE = 48000
-SCRIPT = (HERE / "hear-dead-air.js").read_text(encoding="utf-8")
+SCRIPT = (HERE / "hear-zombie-zenith.js").read_text(encoding="utf-8")
 
 
 def bundle(repo: Path) -> str:

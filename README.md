@@ -6,16 +6,18 @@ Survive the night at an alpine radio station in this 3D first-person game for on
 
 ## Play
 
-1. Open **[dead-air-game.pages.dev](https://dead-air-game.pages.dev/)** in desktop Chrome or Edge with a mouse and keyboard.
-2. To play without internet, download [**Dead-Air.html**](https://github.com/briedle-labs/dead-air-game/releases/latest/download/Dead-Air.html) and open that instead.
+1. Open **[zombie-zenith.pages.dev](https://zombie-zenith.pages.dev/)** in desktop Chrome or Edge with a mouse and keyboard.
+2. To play without internet, download [**Zombie-Zenith.html**](https://github.com/briedle-labs/zombie-zenith/releases/latest/download/Zombie-Zenith.html) and open that instead.
 3. Enter a callsign and choose **Survival** for your first run.
 4. Select **Play solo** for an offline run, or follow the co-op steps below.
+
+The game was called Dead Air until version 0.7.1. Its old address, dead-air-game.pages.dev, brings you here with your records.
 
 ## Get friends into a room
 
 Friends need the link and a computer. There is nothing to install and no account. A phone shows a message to open the game on a computer.
 
-1. One player opens [the game](https://dead-air-game.pages.dev/), selects **Host co-op**, then **Copy invite link** and sends it to up to three friends.
+1. One player opens [the game](https://zombie-zenith.pages.dev/), selects **Host co-op**, then **Copy invite link** and sends it to up to three friends.
 2. Each friend opens the link and selects **Join room**. They can also type the four-character code on the title and select **Join**.
 3. To keep a friends board, the host and each interested guest turn on **Share my stats** for this room. Look for **Sharing** beside their callsigns.
 4. The host checks the roster and selects **Start**. Guests click **Deploy** to take control. You can also join a run already in progress. You start with cash to spend, and more of it the later you arrive.
@@ -138,15 +140,15 @@ npm test
 npm run build
 ```
 
-Open `Dead Air.html`. The build includes Three.js, PeerJS, fonts and their licenses. The game draws its own scenery and characters. It synthesizes most of its sound and mixes in a few [public domain recordings](docs/sounds.md).
+Open `Zombie Zenith.html`. The build includes Three.js, PeerJS, fonts and their licenses. The game draws its own scenery and characters. It synthesizes most of its sound and mixes in a few [public domain recordings](docs/sounds.md).
 
 Use `npm run build -- --invert-y` to start with Invert Y on. A saved choice always takes priority.
 
-`npm run share` builds the web copy and publishes it to [dead-air-game.pages.dev](https://dead-air-game.pages.dev/). It needs a Wrangler login to the Cloudflare account that hosts the game. To publish your own copy, set `CLOUDFLARE_ACCOUNT_ID` and change the project name in `tools/share.mjs`. The page asks search engines not to list it, and anyone with the link can play.
+`npm run share` builds the web copy and publishes it to [zombie-zenith.pages.dev](https://zombie-zenith.pages.dev/). It needs a Wrangler login to the Cloudflare account that hosts the game. To publish your own copy, set `CLOUDFLARE_ACCOUNT_ID` and change the project name in `tools/share.mjs`. The page asks search engines not to list it, and anyone with the link can play. On a first visit it asks the old address for saved records, as [moved.js](moved.js) explains. Keep that address up until February 2027.
 
-To check a build on Windows, follow the [playtests](.agents/skills/verify-dead-air/SKILL.md). They open fresh Chrome profiles and leave your settings and records alone.
+To check a build on Windows, follow the [playtests](.agents/skills/verify-zombie-zenith/SKILL.md). They open fresh Chrome profiles and leave your settings and records alone.
 
-To hear a change without playing, run `uv run --script tools/hear-dead-air.py --out output/hear`. It renders every sound and a one-minute fight, and measures how loud each one is.
+To hear a change without playing, run `uv run --script tools/hear-zombie-zenith.py --out output/hear`. It renders every sound and a one-minute fight, and measures how loud each one is.
 
 `game.js` runs the menus, rooms and main loop. `hearing.js` decides what a player hears, `sound.js` makes it, and `gun-sounds.js` holds a recipe for each gun. `art/` builds the scenery, zombies, squad and gun. `view/` draws them and their effects. The rules in `rules.js`, `combat.js`, `operator.js` and `arena.js` never depend on either folder. Features plug in through `parts/` for rules and `screen/` for what players see and press. Read [how to add one](docs/building.md). `coach.js` picks the line a new player sees.
 
@@ -154,4 +156,4 @@ See the [glossary](CONTEXT.md) and the decisions about [co-op](docs/adr/0001-sur
 
 ## Contribute
 
-Open a pull request here, or push to `main` if you have access. Changes that land on `main` flow back to the copy Dead Air is developed in within about 10 minutes, so the next update builds on yours.
+Open a pull request here, or push to `main` if you have access. Changes that land on `main` flow back to the private copy where most work happens within about 10 minutes, so the next update builds on yours.

@@ -1,9 +1,9 @@
 ---
-name: verify-dead-air
-description: "Use before reporting a change to Dead Air as done, or to drive Dead Air in Chrome: Survival, Uplink, settings, career, co-op rooms, friends board, Combat Lab, bot playback and simulations."
+name: verify-zombie-zenith
+description: "Use before reporting a change to Zombie Zenith as done, or to drive Zombie Zenith in Chrome: Survival, Uplink, settings, career, co-op rooms, friends board, Combat Lab, bot playback and simulations."
 ---
 
-# Verify Dead Air
+# Verify Zombie Zenith
 
 ## Launch
 
@@ -12,23 +12,23 @@ Needs Windows or a Linux cloud worker, desktop Chrome, Node.js with npm (24 for 
 ```sh
 npm ci
 npm run build
-uv run --script tools/control-dead-air.py doctor
+uv run --script tools/control-zombie-zenith.py doctor
 ```
 
-The build replaces `Dead Air.html`. Never build over a player's copy. Run one playtest at a time and leave the game file unchanged until it exits.
+The build replaces `Zombie Zenith.html`. Never build over a player's copy. Run one playtest at a time and leave the game file unchanged until it exits.
 
 ## Doctor
 
 `doctor` checks that the package is at least as recent as its sources, the title controls work and WebGL renders. Require `PASS` and exit 0. Every drive repeats it.
 
-For a downloaded release, append `--file "$HOME\Downloads\Dead-Air.html"` to `doctor` or `drive`. This skips the source age check, so match the printed SHA-256 to the intended artifact.
+For a downloaded release, append `--file "$HOME\Downloads\Zombie-Zenith.html"` to `doctor` or `drive`. This skips the source age check, so match the printed SHA-256 to the intended artifact.
 
 ## Drive
 
 Pick journeys from the [feature map](features/README.md) and run every relevant entry point. Run all 19 for a packaging or shared input change.
 
 ```sh
-uv run --script tools/control-dead-air.py drive survival
+uv run --script tools/control-zombie-zenith.py drive survival
 ```
 
 - **Offline:** `survival uplink settings career lab custom watch wipe debrief`
@@ -44,8 +44,8 @@ To test the alternative default, run `npm run build -- --invert-y`, then `drive 
 
 Node.js, uv and `google-chrome` are already there. All 19 drives take 27 minutes one at a time, so loop them in the background and record each failure.
 
-- Seven `look-dead-air.py` scenes take 3 min 15 s. Solo drives take 35 to 80 seconds, two-player rooms 1 to 2 minutes, `labthree` 2, `capacity` 4 and `labfour` 5. The first run downloads 52 MB of Playwright.
-- With no graphics card, the driver uses a small canvas, low Effects and waits six times as long. Judge art from `look-dead-air.py`, and leave `--time` to a PC with a graphics card.
+- Seven `look-zombie-zenith.py` scenes take 3 min 15 s. Solo drives take 35 to 80 seconds, two-player rooms 1 to 2 minutes, `labthree` 2, `capacity` 4 and `labfour` 5. The first run downloads 52 MB of Playwright.
+- With no graphics card, the driver uses a small canvas, low Effects and waits six times as long. Judge art from `look-zombie-zenith.py`, and leave `--time` to a PC with a graphics card.
 - In a new check, wrap time limits in `limit()` and use `hold()` when match time must pass. Never write `localStorage` from an init script on a page that reloads. Chrome then drops saved records on about half of the reloads.
 
 ## Look and speed
@@ -53,8 +53,8 @@ Node.js, uv and `google-chrome` are already there. All 19 drives take 27 minutes
 For scenery, character, effect or on-screen display changes, photograph the affected scenes and compare them with the last release. `--low` shows Effects on Low. Page errors make it fail.
 
 ```sh
-uv run --script tools/look-dead-air.py title aim close yard yard-night dusk night late uplink --out output/look
-uv run --script tools/look-dead-air.py late --time 20 --size 2560x1440 --scale 1.5 --out output/time
+uv run --script tools/look-zombie-zenith.py title aim close yard yard-night dusk night late uplink --out output/look
+uv run --script tools/look-zombie-zenith.py late --time 20 --size 2560x1440 --scale 1.5 --out output/time
 ```
 
 `--time` measures an uncapped wave 20 bot fight and takes the whole graphics card. Time the old and new packages in turn, because a busy PC adds long frames. The game lowers its resolution when the card falls behind, so check the canvas width before trusting a faster result.
@@ -73,7 +73,7 @@ The drives stay in the opening waves. The Pack, zombie squads, drops, gun locker
 
 ## Evidence
 
-Each run prints its directory, under `%LOCALAPPDATA%\dead-air-verify\` or `~/.cache/dead-air-verify/`. Read `report.json` for the actions, file digest, results, exit code and cleanup. Inspect the before and after PNGs with their `.aria.txt` snapshots, plus the side effect, such as a preference after reload.
+Each run prints its directory, under `%LOCALAPPDATA%\zombie-zenith-verify\` or `~/.cache/zombie-zenith-verify/`. Read `report.json` for the actions, file digest, results, exit code and cleanup. Inspect the before and after PNGs with their `.aria.txt` snapshots, plus the side effect, such as a preference after reload.
 
 - Report the command, result and evidence path for each journey.
 - Offline runs fail on any HTTP request or WebSocket.
@@ -84,7 +84,7 @@ Each run prints its directory, under `%LOCALAPPDATA%\dead-air-verify\` or `~/.ca
 
 ## Sound
 
-[hear-dead-air.py](../../../tools/hear-dead-air.py) renders the game's sounds to WAV files and measures them.
+[hear-zombie-zenith.py](../../../tools/hear-zombie-zenith.py) renders the game's sounds to WAV files and measures them.
 
 ## Cleanup
 

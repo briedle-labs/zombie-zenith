@@ -11,7 +11,8 @@ const STEP = 1 / 60
 function open(W, players = 1, ghosts = new Map()) {
   const events = []
   for (let id = 1; id <= players; id++) W.players.set(id, newPlayer(id, 'P' + id, id - 1))
-  const combat = createCombat(W, { emit: e => events.push(e), ghosts })
+  // The same seed every time, so no test waits on lucky zombies.
+  const combat = createCombat(W, { emit: e => events.push(e), ghosts, seed: W.lab?.seed ?? 1 })
   return { W, events, ghosts, spawns: combat.begin(), ...combat }
 }
 const lab = (patch, players, ghosts) => open(newWorld('survival', setup(patch)), players, ghosts)
