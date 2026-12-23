@@ -120,3 +120,7 @@ To check a build on Windows, follow the [Dead Air playtests](.agents/skills/veri
 `game.js` runs the menus, rooms and main loop. `art/` builds the scenery, zombies, squad and gun. `view/` draws them and their effects. The rules in `rules.js`, `combat.js`, `operator.js` and `arena.js` never depend on either folder. Features plug in through `parts/` for rules and `screen/` for what players see and press. Read [how to add one](docs/building.md). `coach.js` picks the line a new player sees.
 
 See the [glossary](CONTEXT.md) and the decisions about [co-op](docs/adr/0001-survival-with-friends.md), [first-person 3D](docs/adr/0002-first-person-3d.md) and [the shared simulation](docs/adr/0003-shared-combat-simulation.md).
+
+## Contribute
+
+Open a pull request here, or push to `main` if you have access. Changes that land on `main` flow back to the copy Dead Air is developed in within about 10 minutes, so the next update builds on yours.
