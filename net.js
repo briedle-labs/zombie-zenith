@@ -19,7 +19,7 @@ function describe(err) {
   return 'Connection failed (' + (type || 'unknown') + ').'
 }
 
-// Host: onReady(code), onMessage(id, msg), onLeave(id), onError(text)
+// Host: onReady(code), onMessage(id, msg), onLeave(id, goodbye), onError(text). A lost connection has no goodbye.
 export function hostRoom({ onReady, onMessage, onLeave, onError }) {
   const conns = new Map()
   const seen = new Map()
@@ -29,13 +29,13 @@ export function hostRoom({ onReady, onMessage, onLeave, onError }) {
   let attempts = 0
   const opening = setTimeout(() => onError('Timed out opening the room.'), 15000)
 
-  const drop = id => {
+  const drop = (id, goodbye) => {
     const c = conns.get(id)
     if (!c) return
     conns.delete(id)
     seen.delete(id)
     try { c.close() } catch {}
-    onLeave(id)
+    onLeave(id, goodbye)
   }
 
   const open = () => {
@@ -59,7 +59,7 @@ export function hostRoom({ onReady, onMessage, onLeave, onError }) {
       })
       conn.on('data', msg => {
         if (closed || conns.get(conn.peer) !== conn || !msg || typeof msg !== 'object') return
-        if (msg.t === 'leave') return drop(conn.peer)
+        if (msg.t === 'leave') return drop(conn.peer, msg)
         seen.set(conn.peer, performance.now())
         onMessage(conn.peer, msg)
       })
@@ -169,12 +169,13 @@ export function joinRoom(code, { onOpen, onMessage, onClose }) {
     send(msg) {
       if (opened && !done && conn && conn.open) try { conn.send(msg) } catch {}
     },
-    close() {
+    /** `quit` tells the host this player pressed Leave. A page that closes may only be refreshing. */
+    close(quit = false) {
       if (done) return
       done = true
       clearTimeout(timer)
       clearInterval(watchdog)
-      if (conn?.open) try { conn.send({ t: 'leave' }) } catch {}
+      if (conn?.open) try { conn.send({ t: 'leave', quit }) } catch {}
       setTimeout(() => { try { peer.destroy() } catch {} }, 150)
     },
   }

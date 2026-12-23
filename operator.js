@@ -6,6 +6,10 @@ import * as PARTS from './parts/index.js'
 
 const PITCH_LIMIT = 1.45
 const AUTO_RELOAD = 0.18
+const LONGEST_STEP = 1 / 30
+
+/** One frame as the steps to simulate. A sprint covers a whole zombie in a slow frame, and would pass through it. */
+export const strides = dt => (dt > LONGEST_STEP ? [dt / 2, dt / 2] : [dt])
 
 export function createBody(p, seed = null) {
   const st = gunStats(p.up)
@@ -83,30 +87,37 @@ function traceShot(W, o, d, maxHits, guest) {
   for (const zombie of W.zombies.values()) {
     if (zombie.pdead) continue
     const at = seen(zombie, guest)
-    const s = TYPES[zombie.type].scale
+    const { scale: s, girth } = TYPES[zombie.type]
     const y0 = riseOffset(zombie) * s
     const hx = at.x + Math.sin(at.yaw) * 0.14 * s, hy = y0 + 1.58 * s, hz = at.z + Math.cos(at.yaw) * 0.14 * s, hr = 0.25 * s
     let ox = o.x - hx, oz = o.z - hz
     const oy = o.y - hy
     const b = ox * d.x + oy * d.y + oz * d.z
-    const disc = b * b - (ox * ox + oy * oy + oz * oz - hr * hr)
+    const outside = ox * ox + oy * oy + oz * oz - hr * hr
+    const disc = b * b - outside
     let headT = Infinity
-    if (disc > 0) {
+    if (outside <= 0) headT = 0
+    else if (disc > 0) {
       const t = -b - Math.sqrt(disc)
       if (t > 0 && t < end) headT = t
     }
     ox = o.x - at.x
     oz = o.z - at.z
     const a = d.x * d.x + d.z * d.z
-    const br = 0.34 * s
+    const br = girth * s
+    const feet = Math.max(0, y0), shoulders = y0 + 1.42 * s
     let bodyT = Infinity
-    if (a > 1e-8) {
+    if (ox * ox + oz * oz <= br * br) {
+      // Pressed together, a standing player's eyes are over a walker's shoulders, so the round goes in from above.
+      const t = o.y > shoulders ? (shoulders - o.y) / d.y : 0
+      if (o.y >= feet && t >= 0 && t < end && Math.hypot(ox + d.x * t, oz + d.z * t) <= br) bodyT = t
+    } else if (a > 1e-8) {
       const bq = ox * d.x + oz * d.z
       const dq = bq * bq - a * (ox * ox + oz * oz - br * br)
       if (dq > 0) {
         const t = (-bq - Math.sqrt(dq)) / a
         const y = o.y + d.y * t
-        if (t > 0 && t < end && y >= Math.max(0, y0) && y <= y0 + 1.42 * s) bodyT = t
+        if (t > 0 && t < end && y >= feet && y <= shoulders) bodyT = t
       }
     }
     if (headT === Infinity && bodyT === Infinity) continue
@@ -191,12 +202,16 @@ export function stepBody(W, body, input, dt, guest = false) {
   let shot = null
   let reload = 0
   body.time += dt
+  if (oc) {
+    body.reload = body.autoReload = 0
+    if (body.mag <= 0) body.mag = st.mag
+  }
 
   if (body.autoReload > 0) {
     body.autoReload -= dt
     if (body.autoReload <= 0 && body.mag <= 0) reload = startReload(body, state, st)
   }
-  if (input.reload) reload = startReload(body, state, st) || reload
+  if (input.reload && !oc) reload = startReload(body, state, st) || reload
 
   const helping = input.revive && state === 'up' ? nearestDown(W, body, guest) : null
   body.reviving = helping ? helping.id : 0
@@ -248,7 +263,7 @@ export function stepBody(W, body, input, dt, guest = false) {
     }
   }
   if (wantsFire && body.reload <= 0) {
-    if (body.mag <= 0 && !oc) reload = startReload(body, state, st)
+    if (body.mag <= 0) reload = startReload(body, state, st)
     else if (body.fireCd <= 0) {
       shot = fire(W, body, view, state, oc, st, guest)
       body.fireCd = Math.max(0, body.fireCd + st.gap * (oc ? 0.66 : 1))

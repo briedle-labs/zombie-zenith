@@ -1139,7 +1139,7 @@ function buildSigns(scene, paint) {
   scene.add(signs);
 }
 
-// Every volume here fills the matching box in arena.js, which is what bullets and bodies collide with.
+// Bodies collide with the boxes in arena.js and bullets with the closer fit in cover.js. Change a shape here and cover.test.js says if they part.
 export function buildArenaCover(scene, parts) {
   const { paint, steel, wood, concrete, cloth } = parts;
   const emissive = [];

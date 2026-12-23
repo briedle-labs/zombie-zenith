@@ -35,13 +35,15 @@ export const SHOCK_R = 4.5
 export const ZONE_R = 3.2
 export const TX_TIME = 20
 export const OVERCLOCK = 12
+export const RECONNECT = 12
 export const SLOTS = [[-1.2, 9], [1.2, 9], [-2.4, 10.6], [2.4, 10.6]]
 export const STAGED = [[-1.2, -2.5], [2.6, -4.2]]
 
+/** `girth` is the radius that stops a bullet, arms included, before `scale`. */
 export const TYPES = {
-  walker: { hp: 100, speed: 2.3, dmg: 14, reach: 1.25, cd: 1.1, scale: 1, score: 100, anim: 1, pitch: 1, tint: [1, 1, 1] },
-  runner: { hp: 60, speed: 5.0, dmg: 9, reach: 1.15, cd: 0.85, scale: 0.93, score: 150, anim: 2.1, pitch: 1.35, tint: [1.08, 0.92, 0.88] },
-  brute: { hp: 450, speed: 1.9, dmg: 28, reach: 1.65, cd: 1.6, scale: 1.34, score: 400, anim: 0.72, pitch: 0.6, tint: [0.72, 0.68, 0.86] },
+  walker: { hp: 100, speed: 2.3, dmg: 14, reach: 1.25, cd: 1.1, scale: 1, girth: 0.34, score: 100, anim: 1, pitch: 1, tint: [1, 1, 1] },
+  runner: { hp: 60, speed: 5.0, dmg: 9, reach: 1.15, cd: 0.85, scale: 0.93, girth: 0.34, score: 150, anim: 2.1, pitch: 1.35, tint: [1.08, 0.92, 0.88] },
+  brute: { hp: 450, speed: 1.9, dmg: 28, reach: 1.65, cd: 1.6, scale: 1.34, girth: 0.5, score: 400, anim: 0.72, pitch: 0.6, tint: [0.72, 0.68, 0.86] },
 }
 
 export const UPGRADES = [
@@ -57,6 +59,8 @@ export const NO_UP = Object.freeze(UPGRADES.map(() => 0))
 export const upgradeCost = (up, i) => ((up[i] || 0) >= UPGRADES[i].costs.length ? Infinity : UPGRADES[i].costs[up[i] || 0])
 /** What the next level costs this player right now. Second Wind sells out until the squad clears a wave. */
 export const price = (p, i) => (UPGRADES[i].charge && p.windBought ? Infinity : upgradeCost(p.up, i))
+/** What the armory card promises. Bought while down, Second Wind is spent on the spot. */
+export const upgradeInfo = (i, state) => (UPGRADES[i].charge && state === 'down' ? 'GET UP NOW' : UPGRADES[i].info)
 export const gunStats = up => ({
   dmg: 1 + 0.25 * up[0],
   mag: MAG + 12 * up[1],

@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { SHELTER, newWorld, newPlayer, createCombat } from './combat.js'
+import { SHELTER, newWorld, newPlayer, createCombat, departed } from './combat.js'
 import { setup } from './lab.js'
-import { LIMBER, SLOTS, STAGED, TYPES, waveRecipe } from './rules.js'
+import { LIMBER, SLOTS, STAGED, TYPES, upgradeInfo, waveRecipe } from './rules.js'
 
 const STEP = 1 / 60
 
@@ -313,6 +313,128 @@ test('fights stepped side by side match the same fights run alone', () => {
   const [a, b] = run(start(1), start(2))
   assert.deepEqual([a, b], [...run(start(1)), ...run(start(2))])
   assert.notDeepEqual(a, b)
+})
+
+test('buying Second Wind while down gets the player up at once and is still their one for the wave', () => {
+  const fight = open(newWorld('survival'), 2)
+  const { W, events } = fight
+  const [ann, bo] = W.players.values()
+  until(fight, () => W.phase === 'wave')
+  Object.assign(bo, { state: 'down', hp: 0, bleed: 12, cash: 3200 })
+  fight.buyUpgrade(bo, 5)
+  assert.deepEqual([bo.state, bo.hp, bo.inv, bo.cash, bo.up[5], bo.windBought], ['up', 60, 2.5, 1700, 0, true])
+  const told = events.filter(e => e.p === bo.id).map(({ k, lvl, sold }) => ({ k, lvl, sold }))
+  assert.deepEqual(told, [{ k: 'buy', lvl: 0, sold: undefined }, { k: 'wind', lvl: undefined, sold: 1 }])
+  fight.buyUpgrade(bo, 5)
+  assert.deepEqual([bo.cash, bo.up[5]], [1700, 0])
+  assert.equal(ann.rescues, 0)
+
+  Object.assign(bo, { state: 'down', hp: 0, bleed: 12 })
+  fight.buyUpgrade(bo, 0)
+  assert.deepEqual([bo.state, bo.up[0]], ['down', 1])
+})
+
+const drop = ({ W, ghosts }, p, goodbye) => {
+  W.players.delete(p.id)
+  ghosts.set(p.name, departed(p, W.time, goodbye))
+}
+
+/** How long the run lasts once its last player standing goes away. */
+function outlasts(goodbye) {
+  const fight = open(newWorld('survival'), 2)
+  const [ann, bo] = fight.W.players.values()
+  until(fight, () => fight.W.zombies.size)
+  Object.assign(ann, { state: 'down', hp: 0, bleed: 30 })
+  drop(fight, bo, goodbye)
+  const from = fight.W.time
+  until(fight, () => fight.W.phase === 'over', () => {}, 13)
+  return { seconds: Math.round(fight.W.time - from), told: fight.events.some(e => e.k === 'hold') }
+}
+
+test('a lost connection holds the run', () => {
+  assert.deepEqual(outlasts(undefined), { seconds: 12, told: true })
+})
+
+test('a refresh says goodbye and still holds the run', () => {
+  assert.deepEqual(outlasts({ t: 'leave', quit: false }), { seconds: 12, told: true })
+  assert.deepEqual(outlasts({ t: 'leave' }), { seconds: 12, told: true })
+})
+
+test('pressing Leave is final, so nobody waits', () => {
+  assert.deepEqual(outlasts({ t: 'leave', quit: true }), { seconds: 0, told: false })
+})
+
+test('a run waits twelve seconds for the last player standing to reconnect', () => {
+  const start = () => {
+    const fight = open(newWorld('survival'), 3)
+    const [ann, bo, cy] = fight.W.players.values()
+    until(fight, () => fight.W.zombies.size)
+    Object.assign(ann, { state: 'down', hp: 0, bleed: 30 })
+    Object.assign(cy, { state: 'down', hp: 0, bleed: 5 })
+    drop(fight, bo)
+    return { ...fight, ann, bo, cy }
+  }
+  const lost = start()
+  const from = lost.W.time
+  until(lost, () => lost.W.phase === 'over', () => {}, 13)
+  assert.ok(Math.abs(lost.W.time - from - 12) < 0.05, `held for ${lost.W.time - from} seconds`)
+  assert.deepEqual(lost.events.filter(e => e.k === 'hold'), [{ k: 'hold', name: 'P2' }])
+  assert.ok(Math.abs(lost.ann.bleed - 18) < 0.05, 'the bleed timer keeps running')
+  assert.ok(lost.events.some(e => e.k === 'bled' && e.p === lost.cy.id))
+
+  const back = start()
+  until(back, () => back.W.time > from + 9, () => {}, 13)
+  back.ghosts.clear()
+  back.W.players.set(back.bo.id, back.bo)
+  until(back, () => back.W.time > from + 14, () => { back.bo.hp = 100 }, 13)
+  assert.deepEqual([back.W.phase, back.ann.state], ['wave', 'down'])
+})
+
+test('a player who falls while a friend is reconnecting goes down, and nobody waits for a friend who had fallen', () => {
+  const fight = open(newWorld('survival'), 2)
+  const [ann, bo] = fight.W.players.values()
+  until(fight, () => fight.W.zombies.size)
+  drop(fight, bo)
+  fight.ghosts.get(bo.name).left = Infinity
+  until(fight, () => ann.state !== 'up', () => { ann.hp = Math.min(ann.hp, 1) })
+  assert.deepEqual([ann.state, fight.W.phase], ['down', 'wave'])
+  fight.events.length = 0
+  bo.state = 'down'
+  fight.stepWorld(STEP)
+  assert.equal(fight.W.phase, 'over')
+  assert.ok(!fight.events.some(e => e.k === 'hold'))
+})
+
+test('friends who come back together each get their own ground', () => {
+  const fight = open(newWorld('survival'), 4)
+  const { W, events } = fight
+  until(fight, () => W.phase === 'wave')
+  for (const id of [2, 3, 4]) W.players.get(id).state = 'dead'
+  until(fight, () => W.phase === 'break', () => { protect(fight); killAll(fight) })
+  const spots = [...Object.values(events.find(e => e.k === 'respawn').spawns), [W.players.get(1).x, W.players.get(1).z]]
+  assert.equal(spots.length, 4)
+  spots.forEach((a, i) => spots.slice(i + 1).forEach(b => assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) > 1)))
+})
+
+test('a friend who reconnects after the clear finds Second Wind back in stock', () => {
+  const fight = open(newWorld('survival'), 2)
+  const { W } = fight
+  const bo = W.players.get(2)
+  until(fight, () => W.phase === 'wave')
+  Object.assign(bo, { cash: 9000 })
+  fight.buyUpgrade(bo, 5)
+  bo.up = [0, 0, 0, 0, 0, 0]
+  drop(fight, bo)
+  until(fight, () => W.phase === 'break', () => { protect(fight); killAll(fight) })
+  W.players.set(bo.id, bo)
+  fight.buyUpgrade(bo, 5)
+  assert.equal(bo.up[5], 1)
+})
+
+test('the armory says Second Wind gets a downed player up now', () => {
+  assert.equal(upgradeInfo(5, 'down'), 'GET UP NOW')
+  assert.equal(upgradeInfo(5, 'up'), 'SELF-REVIVE')
+  assert.equal(upgradeInfo(0, 'down'), upgradeInfo(0, 'up'))
 })
 
 test('zombies leave a downed player alone and go for whoever is standing', () => {

@@ -1,4 +1,5 @@
 import { ARENA, ZONE_R, clamp } from './rules.js'
+import { solids } from './cover.js'
 
 export const blocks = [
   { kind: 'generator', x: -7.2, z: -6.8, w: 3.2, d: 1.8, h: 1.45 },
@@ -12,6 +13,7 @@ export const blocks = [
 ]
 
 const BOX = blocks.map(b => ({ minX: b.x - b.w / 2, maxX: b.x + b.w / 2, minZ: b.z - b.d / 2, maxZ: b.z + b.d / 2, h: b.h }))
+const SHOT = blocks.flatMap(solids)
 
 export function pushOut(o, r) {
   for (const b of BOX) {
@@ -93,7 +95,7 @@ export function segmentClear(x1, z1, x2, z2, pad) {
 
 export function rayBoxes(o, d) {
   let best = Infinity
-  for (const b of BOX) {
+  for (const b of SHOT) {
     const t = boxEntry(b, o.x, o.y, o.z, d.x, d.y, d.z, 0, best)
     if (t < best) best = t
   }

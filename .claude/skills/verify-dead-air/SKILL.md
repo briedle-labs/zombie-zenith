@@ -53,6 +53,27 @@ For a simulation or playback change use Node.js 24 and the matching game build. 
 
 For changes to combat, XP or squad records also run `npm test`. It covers deterministic fights, level boundaries, repeated snapshots, rejoining a run, lineup changes and storage across tabs. Use the live drives to check what each player actually sees and keeps.
 
+## Linux cloud worker
+
+A fresh Claude cloud worker already has Node.js, uv and `google-chrome`. From the repo root:
+
+```sh
+npm ci                                                 # 2 s
+npm test                                               # 4 s, 101 tests
+npm run build                                          # 1 s
+uv run --script tools/control-dead-air.py doctor       # 10 s, plus a one-time 52 MB Playwright download
+for j in survival uplink settings career room invite rescue friends capacity lab custom watch labroom labthree labfour labdrop wipe; do
+  uv run --script tools/control-dead-air.py drive $j || echo "FAILED $j"
+done                                                   # 27 min
+uv run --script tools/look-dead-air.py title aim close dusk night late uplink --out output/look   # 3 min 15 s
+```
+
+Run the loop in the background, because it outlasts a foreground command. One solo drive takes 35 to 80 seconds and a two-player room takes 1 to 2 minutes. `labthree` takes 2 minutes, `capacity` 4 and `labfour` 5. Run one at a time, since each uses most of the four processors. Rooms reached the public PeerJS server and WebRTC with no setup. Evidence goes to `~/.cache/dead-air-verify/`.
+
+There is no graphics card, so on Linux the driver draws the scene on a small canvas with Effects on Low and gives every wait six times as long. The blurry scenery in its pictures is expected. The checks are the same as on Windows. `look-dead-air.py` sharpens the canvas for each picture, so judge art there. Leave `--time` to a PC with a graphics card.
+
+In a new check, wrap time limits in `limit()` and use `hold()` when match time must pass. Never write `localStorage` from an init script on a page that reloads. Chrome then drops saved records on about half of the reloads.
+
 ## Look and speed
 
 For a change to scenery, characters, effects or the on-screen display, photograph the scenes it touches and compare them with the same scenes from the last release. Add `--low` to see Effects set to Low. Page errors make it fail.

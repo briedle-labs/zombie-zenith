@@ -197,7 +197,7 @@ test('cover ray tests stop wall tracking and box firing, allow shooting over low
     enemies: [{ id: 5, type: 'runner', x: sup.x - sup.w / 2 - 1.3, z: sup.z + offsetZ, yaw: 0, hp: 60, st: 'walk', t: 1 }],
   })
   const standLeft = stepSim(makeAgent({ reactionMs: 0, aimError: 0, movement: 'hold' }, 11, 0), standView(-0.6), 60)
-  const standRight = stepSim(makeAgent({ reactionMs: 0, aimError: 0, movement: 'hold' }, 11, 0), standView(0.6), 60)
+  const standRight = stepSim(makeAgent({ reactionMs: 0, aimError: 0, movement: 'hold' }, 11, 0), standView(-0.1), 60)
   assert.ok(standLeft.every(inp => inp.fire === false))
   assert.ok(standRight.every(inp => inp.fire === false))
   assert.deepEqual(standLeft.map(i => i.yaw), standRight.map(i => i.yaw))

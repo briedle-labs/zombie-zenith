@@ -1,13 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { blocks, createFlow, rayBoxes, segmentClear } from './arena.js'
+import { solids } from './cover.js'
 
 test('cover blocks paths and low shots but leaves high shots and short paths clear', () => {
-  const { x, z, d, h, w } = blocks.find(b => b.kind === 'generator')
+  const generator = blocks.find(b => b.kind === 'generator')
+  const { x, z, d, w } = generator
+  const [{ maxZ: face, h }] = solids(generator)
   const origin = { x, y: h, z: z + 3 }
   const north = { x: 0, y: 0, z: -1 }
-  assert.equal(rayBoxes(origin, north), origin.z - (z + d / 2))
-  assert.equal(rayBoxes({ ...origin, y: h + 0.01 }, north), Infinity)
+  assert.equal(rayBoxes(origin, north), origin.z - face)
+  assert.equal(rayBoxes({ ...origin, y: 1.45 }, north), Infinity)
   assert.equal(rayBoxes({ x, y: h, z }, north), 0)
   assert.equal(rayBoxes({ x, y: 2, z }, { x: 0, y: -1, z: 0 }), 2 - h)
   assert.ok(segmentClear(x, z + 3, x, z + 2, 0))

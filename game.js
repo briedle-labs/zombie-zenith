@@ -3,12 +3,12 @@ import { buildWorld } from './art/world.js'
 import { makeSurvivor } from './art/survivor.js'
 import {
   clamp, damp, wrap, angleDamp, r2, ARENA, EYE, WALK, BASE_DMG, HEAD_MULT,
-  REVIVE_REACH, BLEED, ZONE_R, OVERCLOCK, SLOTS, TYPES, UPGRADES, NO_UP, price, gunStats, gunName,
+  REVIVE_REACH, BLEED, ZONE_R, OVERCLOCK, SLOTS, TYPES, UPGRADES, NO_UP, price, upgradeInfo, gunStats, gunName,
 } from './rules.js'
 import { circleFree } from './arena.js'
-import { SHELTER, createCombat, newPlayer, newWorld } from './combat.js'
+import { SHELTER, createCombat, departed, newPlayer, newWorld } from './combat.js'
 import { createCoach } from './coach.js'
-import { createBody, nearestSpot, refit, stepBody, syncBody, viewPose } from './operator.js'
+import { createBody, nearestSpot, refit, stepBody, strides, syncBody, viewPose } from './operator.js'
 import { addSounds, initAudio, prepareAudio, sfxPlay as sfx, setVolume, setAmbience, setUplink } from './sound.js'
 import { PROTOCOL, cleanName, pack, randomName, unpack } from './wire.js'
 import { PICKUPS } from './parts/supplies.js'
@@ -430,7 +430,7 @@ function showSharing() {
   friends.room(available, sharing, hostOn)
 }
 
-function teardownNet() {
+function teardownNet(quit = false) {
   if (W?.wave && role === 'host' && host) {
     updateCareer()
     host.broadcast(pack(W))
@@ -439,7 +439,7 @@ function teardownNet() {
   leaving = true
   clearTimeout(retryTimer)
   if (host) host.close()
-  if (client) client.close()
+  if (client) client.close(quit)
   host = null
   client = null
   conn2pid.clear()
@@ -579,7 +579,7 @@ function onHostMessage(cid, m) {
   }
 }
 
-function onHostLeave(cid) {
+function onHostLeave(cid, goodbye) {
   const pid = conn2pid.get(cid)
   conn2pid.delete(cid)
   if (!W || pid === undefined) return
@@ -588,7 +588,7 @@ function onHostLeave(cid) {
   publishFriends()
   W.players.delete(pid)
   memberChanged(W, p)
-  if (p.token) ghosts.set(p.token, { player: p, redeploy: false })
+  if (p.token) ghosts.set(p.token, departed(p, W.time, goodbye))
   emit({ k: 'leave', name: p.name })
 }
 
@@ -781,7 +781,7 @@ function handleEvent(ev) {
       break
     case 'wind':
       shockFx(ev.at)
-      if (mine) banner('SECOND WIND', `BACK ON YOUR FEET · ${myRec()?.windBought ? 'NO MORE UNTIL THE WAVE IS CLEAR' : 'KEY 6 BUYS ANOTHER'}`)
+      if (mine) banner('SECOND WIND', `BACK ON YOUR FEET · ${ev.sold ? 'NO MORE UNTIL THE WAVE IS CLEAR' : 'KEY 6 BUYS ANOTHER'}`)
       else feed(`${ev.name} CAUGHT A SECOND WIND`, 'team')
       break
     case 'bled':
@@ -808,7 +808,7 @@ function handleEvent(ev) {
         sfx.buy()
         ui.buys++
         ui.shopFx[ev.u] = 1
-        feed(`${u.name}${u.charge ? ' READY' : ' ' + ROMAN[ev.lvl]}`, 'pts')
+        if (ev.lvl) feed(`${u.name}${u.charge ? ' READY' : ' ' + ROMAN[ev.lvl]}`, 'pts')
       } else feed(`${ev.name} BOUGHT ${u.name}`, 'team')
       break
     }
@@ -828,6 +828,9 @@ function handleEvent(ev) {
       break
     case 'leave':
       feed(`${ev.name} DROPPED · SIGNAL HOLDING`, 'warn')
+      break
+    case 'hold':
+      feed(`HOLDING FOR ${ev.name} TO RECONNECT`, 'warn')
       break
   }
 }
@@ -964,7 +967,8 @@ function weaponEffects(rec, { reload, shot }, simulated = false) {
   if (!shot) return
   _o.copy(shot.o)
   _d.copy(shot.d)
-  _e.copy(_o).addScaledVector(_d, shot.end)
+  // A round fired from inside a zombie ends at the eye. Draw it far enough out to see.
+  _e.copy(_o).addScaledVector(_d, Math.max(0.6, shot.end))
   muzzle.getWorldPosition(_m)
   muzzleLight.position.copy(_m)
   tracer(_m, _e)
@@ -980,7 +984,7 @@ function weaponEffects(rec, { reload, shot }, simulated = false) {
   for (const h of shot.hits) {
     const z = h.zombie
     const dmg = h.dmg
-    _a.copy(_o).addScaledVector(_d, h.t)
+    _a.copy(_o).addScaledVector(_d, Math.max(0.6, h.t))
     bloodBurst(_a, _d, h.head)
     if (Math.random() < 0.35) splat(_a.x + _d.x * 0.7, _a.z + _d.z * 0.7, rand(0.35, 0.65))
     hitZombie(z.id, _d, { head: h.head, at: _a })
@@ -1407,6 +1411,7 @@ function updateHud(dt) {
     el.classList.toggle('max', cost === Infinity)
     el.classList.toggle('bought', ui.shopFx[i] > 0)
     el.classList.toggle('broke', ui.broke[i] > 0)
+    setText(el._info, upgradeInfo(i, state))
     setText(el._cost, cost === Infinity ? (u.charge ? (lvl ? 'HELD' : 'NEXT WAVE') : 'MAX') : '$' + cost.toLocaleString('en-US'))
     setText(el._pips, u.charge ? (lvl ? '◆ ARMED' : '◇') : '◆'.repeat(lvl) + '◇'.repeat(u.costs.length - lvl))
   }
@@ -1484,6 +1489,7 @@ const shopCards = UPGRADES.map((u, i) => {
   const el = document.createElement('div')
   el.className = 'upg'
   el.innerHTML = `<kbd>${i + 1}</kbd><b>${u.name}</b><span class="info">${u.info}</span><span class="pips"></span><span class="cost"></span>`
+  el._info = el.querySelector('.info')
   el._pips = el.querySelector('.pips')
   el._cost = el.querySelector('.cost')
   $('cards').appendChild(el)
@@ -1672,8 +1678,10 @@ function advanceFight(dt) {
     return
   }
   if (!W.lab) {
-    updateLocal(dt)
-    if (role !== 'client') combat.stepWorld(dt)
+    for (const step of strides(dt)) {
+      updateLocal(step)
+      if (role !== 'client') combat.stepWorld(step)
+    }
     return
   }
   if (watch?.paused) return
@@ -1902,7 +1910,7 @@ function clearMatch() {
 }
 
 function toTitle() {
-  teardownNet()
+  teardownNet(true)
   role = 'solo'
   W = combat = watch = previousAttempt = null
   clearMatch()

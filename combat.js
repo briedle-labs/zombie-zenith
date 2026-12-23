@@ -1,5 +1,5 @@
 import {
-  damp, angleDamp, r2, createRng, Z_RADIUS, RISE, BREAK, REVIVE_TIME, REVIVE_REACH, BLEED, SHOCK_R, SLOTS, STAGED,
+  damp, angleDamp, r2, createRng, Z_RADIUS, RISE, BREAK, REVIVE_TIME, REVIVE_REACH, BLEED, SHOCK_R, RECONNECT, SLOTS, STAGED,
   TYPES, UPGRADES, NO_UP, price, waveRecipe, buildQueue,
 } from './rules.js'
 import { circleFree, segmentClear, pushOut, createFlow } from './arena.js'
@@ -42,6 +42,9 @@ export function newPlayer(id, name, slot) {
     ...READY, id, name, slot: slot | 0, x: 0, z: 9, yaw: 0, pitch: 0, rx: 0, rz: 9, ryaw: 0, token: '', sharing: false, card: null,
   }
 }
+
+/** Keeps a player who went away. Only pressing Leave is final. After a refresh or a lost connection they may be back in seconds. */
+export const departed = (player, time, goodbye) => ({ player, redeploy: false, left: time, quit: goodbye?.quit === true })
 
 export function createCombat(W, { emit = () => {}, ghosts = new Map(), seed = W.lab?.seed } = {}) {
   const { buildFlow, flowDir } = createFlow()
@@ -107,6 +110,7 @@ export function createCombat(W, { emit = () => {}, ghosts = new Map(), seed = W.
       p.windBought = false
       earn(p, bonus)
     }
+    for (const ghost of ghosts.values()) ghost.player.windBought = false
     reinforce()
     each('cleared')
     emit({ k: 'clear', n: W.wave, bonus })
@@ -125,11 +129,12 @@ export function createCombat(W, { emit = () => {}, ghosts = new Map(), seed = W.
   }
 
   function spawnNear(except) {
-    const up = [...W.players.values()].find(p => p !== except && p.state === 'up')
+    const standing = [...W.players.values()].filter(p => p !== except && p.state === 'up')
+    const [up] = standing
     if (!up) return SLOTS[(except ? except.slot : 0) % SLOTS.length]
     for (let a = 0; a < 8; a++) {
       const x = up.x + Math.cos(a) * 1.6, z = up.z + Math.sin(a) * 1.6
-      if (circleFree(x, z, 0.5)) return [x, z]
+      if (circleFree(x, z, 0.5) && standing.every(p => (p.x - x) ** 2 + (p.z - z) ** 2 > 1)) return [x, z]
     }
     return [up.x, up.z]
   }
@@ -183,8 +188,12 @@ export function createCombat(W, { emit = () => {}, ghosts = new Map(), seed = W.
     p.cash -= cost
     p.up = p.up.slice()
     p.up[i]++
-    if (UPGRADES[i].charge) p.windBought = true
+    const { charge } = UPGRADES[i]
+    if (charge) p.windBought = true
+    const getUp = charge && p.state === 'down'
+    if (getUp) p.up[i]--
     emit({ k: 'buy', p: p.id, name: p.name, u: i, lvl: p.up[i] })
+    if (getUp) secondWind(p)
   }
 
   function edgeSpawn(n) {
@@ -261,6 +270,14 @@ export function createCombat(W, { emit = () => {}, ghosts = new Map(), seed = W.
     emit({ k: 'kill', id: z.id, by: p?.id, head: head ? 1 : 0, pts })
   }
 
+  function secondWind(p) {
+    standUp(p, 60, null)
+    emit({ k: 'wind', p: p.id, name: p.name, at: [r2(p.x), r2(p.z)], sold: p.windBought ? 1 : 0 })
+  }
+
+  /** A friend who went away while standing, and may still make it back. */
+  const returning = () => [...ghosts.values()].findLast(g => !g.quit && g.player.state === 'up' && W.time - g.left < RECONNECT)
+
   function hurtPlayer(p, dmg, z) {
     if (p.inv > 0 || p.state !== 'up') return
     p.hurtT = 0
@@ -273,11 +290,10 @@ export function createCombat(W, { emit = () => {}, ghosts = new Map(), seed = W.
     if (p.up[5] > 0) {
       p.up = p.up.slice()
       p.up[5]--
-      standUp(p, 60, null)
-      emit({ k: 'wind', p: p.id, name: p.name, at: [r2(p.x), r2(p.z)] })
+      secondWind(p)
       return
     }
-    if ([...W.players.values()].some(q => q !== p && q.state === 'up')) {
+    if (returning() || [...W.players.values()].some(q => q !== p && q.state === 'up')) {
       p.state = 'down'
       p.bleed = BLEED
       p.revive = 0
@@ -427,6 +443,12 @@ export function createCombat(W, { emit = () => {}, ghosts = new Map(), seed = W.
 
     W.left = W.queue.length + W.zombies.size
     if (W.players.size && [...W.players.values()].every(p => p.state !== 'up')) {
+      const friend = returning()
+      if (friend) {
+        if (!friend.held) emit({ k: 'hold', name: friend.player.name })
+        friend.held = true
+        return
+      }
       for (const p of W.players.values()) p.state = 'dead'
       W.phase = 'over'
     }

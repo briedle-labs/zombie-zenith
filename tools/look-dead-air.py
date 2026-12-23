@@ -55,6 +55,19 @@ COUNTERS = """(() => {
 })();"""
 
 
+# Without a graphics card a sharp frame takes about a second. Play on a small canvas and sharpen it for each
+# picture. The game fits its canvas to the window whenever the window reports a new size.
+QUICK_CANVAS = """(() => {
+  const sharp = devicePixelRatio;
+  let ratio = 0.2;
+  Object.defineProperty(window, 'devicePixelRatio', {get: () => ratio});
+  window.__sharpen = on => new Promise(done => {
+    ratio = on ? sharp : 0.2;
+    dispatchEvent(new Event('resize'));
+    requestAnimationFrame(() => requestAnimationFrame(done));
+  });
+})();"""
+
 PICTURE_SLOTS = 3
 # The mutex was free, or its owner died holding it.
 FREE = (0x00, 0x80)
@@ -126,15 +139,19 @@ def start(page: Page, code: str, bots: int) -> None:
         page.locator("#labWatch").click()
     else:
         page.locator("#labSolo").click()
-    page.wait_for_function("/\\d+ LEFT/.test(document.querySelector('#waveSub').textContent)", timeout=20000)
+    page.wait_for_function("/\\d+ LEFT/.test(document.querySelector('#waveSub').textContent)", timeout=drive.limit(20000))
 
 
 def photograph(page: Page, scene: str, out: Path) -> None:
     def shot(label: str) -> None:
+        if not drive.WINDOWS:
+            page.evaluate("__sharpen(true)")
         page.screenshot(path=out / f"{label}.png")
+        if not drive.WINDOWS:
+            page.evaluate("__sharpen(false)")
 
     if scene == "title":
-        page.wait_for_timeout(800)
+        drive.hold(page, 800)
         shot("title")
     elif scene == "opening":
         # A first Survival run in a browser that has never played, where the coaching lines appear.
@@ -159,36 +176,38 @@ def photograph(page: Page, scene: str, out: Path) -> None:
     elif scene == "close":
         start(page, CLOSE, 0)
         for i in range(1, 4):
-            page.wait_for_timeout(1500)
+            drive.hold(page, 1500)
             shot(f"close-{i}")
     elif scene == "aim":
         start(page, FIGHTS["dusk"][0], 0)
         shot("hip")
         page.mouse.down(button="right")
-        page.wait_for_timeout(700)
+        drive.hold(page, 700)
         shot("sights")
         page.mouse.down()
-        page.wait_for_timeout(260)
+        drive.hold(page, 260)
         shot("firing")
         page.mouse.up()
         page.mouse.up(button="right")
         page.keyboard.press("r")
-        page.wait_for_timeout(550)
+        drive.hold(page, 550)
         shot("reload")
     elif scene in AROUND:
         start(page, AROUND[scene], 0)
         if scene == "yard-night":
-            page.wait_for_timeout(4000)
+            drive.hold(page, 4000)
         for heading in ("north", "east", "south", "west"):
-            page.wait_for_timeout(100)
+            drive.hold(page, 100)
             shot(f"{scene}-{heading}")
             page.evaluate("() => { for (let i = 0; i < 4; i++) dispatchEvent(new MouseEvent('mousemove', {movementX: 178.5})) }")
     else:
         code, bots, moments = FIGHTS[scene]
         start(page, code, bots)
-        begun = time.monotonic()
+        begun, last = time.monotonic(), 0
         for i, moment in enumerate(moments, 1):
-            page.wait_for_timeout(max(0, moment - (time.monotonic() - begun)) * 1000)
+            passed = time.monotonic() - begun if drive.WINDOWS else last
+            drive.hold(page, max(0, moment - passed) * 1000)
+            last = moment
             shot(f"{scene}-{i}")
 
 
@@ -211,6 +230,7 @@ def main() -> int:
     flags = ["--disable-background-timer-throttling", "--disable-renderer-backgrounding", *drive.GRAPHICS]
     if args.time:
         flags += ["--disable-gpu-vsync", "--disable-frame-rate-limit"]
+    drive.expect.set_options(timeout=drive.limit(5000))
     errors: list[str] = []
     report: dict[str, object] = {}
 
@@ -228,8 +248,10 @@ def main() -> int:
                         offline=True, viewport={"width": width, "height": height}, device_scale_factor=args.scale
                     )
                     page = context.new_page()
-                    page.set_default_timeout(20000)
+                    page.set_default_timeout(drive.limit(20000))
                     page.add_init_script(drive.POINTER_LOCK + COUNTERS)
+                    if not drive.WINDOWS and not args.time:
+                        page.add_init_script(QUICK_CANVAS)
                     if args.low:
                         page.add_init_script("localStorage.setItem('deadair.fx', JSON.stringify('low'))")
                     page.on("pageerror", lambda e: errors.append(str(e)))

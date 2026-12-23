@@ -22,4 +22,4 @@ Preconditions: Internet access, reachable PeerJS signaling and a working WebRTC 
 
 ## Gotchas
 
-A solo player has nobody to help, so running out of health ends the run. Clearing a wave restocks Second Wind and gets everyone up. `npm test` covers the restock, the paused timer and the waves after 25.
+A solo player has nobody to help, so running out of health ends the run. Clearing a wave restocks Second Wind and gets everyone up. `npm test` covers the restock, buying Second Wind while down, the 12-second wait for a dropped friend, the paused timer and the waves after 25.

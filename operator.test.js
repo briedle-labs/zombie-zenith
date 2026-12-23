@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { EYE, MAG, RELOAD } from './rules.js'
-import { createBody, refit, stepBody, syncBody, viewPose } from './operator.js'
+import { createBody, refit, stepBody, strides, syncBody, viewPose } from './operator.js'
 
 const DT = 1 / 60
 const HEAD = 102
@@ -39,6 +39,29 @@ test('a round fired at a head or a body reports the zombie, its distance and the
   assert.equal(throat.hits[0].head, true)
 })
 
+test('a round meets the arms of a brute, and passes a walker at the same width', () => {
+  const beside = type => arrange({}, [walker(7, 0.6, 3, { type })]).step({ pitch: -0.1, fire: true }).shot.hits
+  assert.equal(beside('brute').length, 1)
+  assert.equal(beside('walker').length, 0)
+})
+
+test('a zombie pressed against the gun is hit at no distance, from any height', () => {
+  for (const guest of [false, true]) {
+    for (const [gap, eye] of [[0.3, EYE], [0.15, EYE], [0.02, 0.55]]) {
+      const runner = walker(7, 0, 9 - gap, { type: 'runner', rx: 0, rz: 9 - gap, ryaw: 0 })
+      const { body, step } = arrange({}, [runner, walker(8, 0, 4, { rx: 0, rz: 4, ryaw: 0 })])
+      body.eye = eye
+      const { shot } = step({ fire: true }, guest)
+      assert.deepEqual([shot.hits.length, shot.hits[0].zombie.id, shot.hits[0].t, shot.end], [1, 7, 0, 0])
+    }
+  }
+  const chest = arrange({}, [walker(7, 0, 8.7, { yaw: Math.PI })]).step({ pitch: -1.2, fire: true }).shot
+  assert.equal(chest.hits[0].head, false)
+  assert.ok(chest.hits[0].t < 0.3)
+  const back = arrange({}, [walker(7, 0, 8.7, { yaw: Math.PI })]).step({ yaw: Math.PI, fire: true }).shot
+  assert.equal(back.hits.length, 0)
+})
+
 test('a turn steers the shot fired on the same step', () => {
   const { step } = arrange({}, [walker(1, 0, 4), walker(2, 3, 9)])
   assert.equal(step({ yaw: -Math.PI / 2, fire: true }).shot.hits[0].zombie.id, 2)
@@ -65,7 +88,8 @@ test('cover stops a low round and lets a round over the top through', () => {
   const behind = () => arrange({ x: 6.8, z: 11 }, [walker(1, 6.8, 7)])
   const low = behind().step({ pitch: -0.4, fire: true }).shot
   assert.deepEqual([low.kind, low.hits.length, low.stopped], ['box', 0, false])
-  near(low.end, 1.7 / Math.cos(0.4), 0.02)
+  // 2.30 m, not the 1.85 m of the walking box: the round passes over the sandbags and meets the wall drawn behind them.
+  near(low.end, 2.12 / Math.cos(0.4), 0.02)
   assert.equal(behind().step({ fire: true }).shot.hits.length, 1)
   const floor = arrange().step({ pitch: -0.5, fire: true }).shot
   assert.equal(floor.kind, 'ground')
@@ -118,6 +142,28 @@ test('an empty magazine reloads 180 ms after the trigger is let go, at once if i
   assert.ok(bought.run({}, 0.5).every(s => s.reload === 0))
 })
 
+test('overclock ends a reload, blocks new ones and fills an empty magazine once', () => {
+  for (const guest of [false, true]) {
+    const { p, body, step } = arrange()
+    Object.assign(body, { mag: 5 })
+    step({ reload: true }, guest)
+    assert.ok(body.reload > 0)
+    p.oc = 12
+    const hot = Array.from({ length: 60 }, () => step({ fire: true, reload: true }, guest))
+    assert.ok(hot[0].shot)
+    assert.ok(hot.every(s => s.reload === 0))
+    assert.deepEqual([body.reload, body.mag], [0, 5])
+
+    p.oc = 0
+    Object.assign(body, { mag: 1, fireCd: 0 })
+    step({ fire: true }, guest)
+    assert.ok(body.autoReload > 0)
+    p.oc = 12
+    step({}, guest)
+    assert.deepEqual([body.mag, body.autoReload], [MAG, 0])
+  }
+})
+
 test('each way of moving reaches its own top speed', () => {
   const speed = (input, over) => {
     const { body, run } = arrange(over)
@@ -160,6 +206,21 @@ test('cover and zombies block the way', () => {
   const pinned = arrange({ x: 6.8, z: 9.65 }, [walker(1, 6.8, 10.1)])
   pinned.run({}, 0.5)
   near(pinned.body.z, 9.65)
+})
+
+test('a slow frame is no way through a zombie, and does not slow the gun', () => {
+  const play = (over, input, zombies = []) => {
+    const { W, body } = arrange(over, zombies)
+    let shots = 0
+    for (let t = 0; t < 24; t++) for (const dt of strides(1 / 20)) if (stepBody(W, body, input, dt).shot) shots++
+    return { body, shots }
+  }
+  for (let k = 0; k < 40; k++) {
+    const { body } = play({ x: 0.02, z: 9 + k * 0.011 }, { forward: 1, sprint: true }, [walker(1, 0, 4)])
+    assert.ok(body.z > 3.6 || Math.abs(body.x) > 0.45, `went through from ${9 + k * 0.011}`)
+  }
+  near(play({ up: [0, 0, 4, 0, 0, 0], oc: 9 }, { fire: true }).shots, 29, 1)
+  assert.deepEqual(strides(1 / 60), [1 / 60])
 })
 
 test('aim, stride and recoil move the view and the shot together', () => {

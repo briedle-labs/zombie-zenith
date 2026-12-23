@@ -668,7 +668,7 @@ export function makeAgent(profile, seed = 0, slot = 0) {
     let wantReload = false
     if (!reviving && me.reload <= 0 && me.mag < st.mag) {
       if (me.oc > 0) {
-        wantReload = view.phase === 'break' && me.mag < st.mag * 0.7
+        wantReload = false
       } else if (me.mag <= 0) {
         wantReload = true
       } else if (!cfg.topUp) {

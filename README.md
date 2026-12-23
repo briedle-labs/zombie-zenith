@@ -54,11 +54,11 @@ Start a run with everyone sharing to set a **squad record**. Choose a lineup and
 
 ## Two ways to play
 
-**Survival** gives you the whole outpost to run through. Pick up teal medkits for health and orange crates for 12 seconds of faster fire, extra damage and unlimited ammunition.
+**Survival** gives you the whole outpost to run through. Pick up teal medkits for health and orange crates for 12 seconds of faster fire, extra damage and unlimited ammunition with no reloading.
 
 **Uplink** gives double points for kills inside the orange ring. Teammates in the ring speed up the transmission. Finish it to heal and revive the squad, earn a bonus and overclock every carbine. Then find the next ring.
 
-In either mode, aim for the head and watch each other’s backs. Zombies ignore a downed player, who has 30 seconds to crawl, fire and get help. The clock stops while a teammate holds **E**. A rescue pushes nearby zombies back. If you bleed out, you can watch a teammate and return when the squad clears the wave.
+In either mode, aim for the head and watch each other’s backs. Zombies ignore a downed player, who has 30 seconds to crawl, fire and get help. The clock stops while a teammate holds **E**. A rescue pushes nearby zombies back. If you bleed out, you can watch a teammate and return when the squad clears the wave. If the last player standing refreshes the page or loses their connection, the run waits 12 seconds for them. If they press **Leave**, it doesn't.
 
 **The first waves are for finding your feet.** Zombies start out walking, hit softly and come a few at a time. A few can run from wave 2. Every wave is quicker and busier than the last, and by wave 8 they are at full strength. Your first time through, a line near the bottom of the screen tells you what to do next and goes away once you’ve done it.
 
@@ -97,7 +97,7 @@ If your graphics card can’t keep up, the game softens the picture to stay smoo
 | **3** | Hair Trigger increases fire rate by 15% per level | $600 |
 | **4** | Quick Hands cuts reload time by 20% per level | $400 |
 | **5** | Piercer lets shots pass through another zombie | $1,200 |
-| **6** | Second Wind gets you back up once. Each player can buy one per wave | $1,500 |
+| **6** | Second Wind gets you back up once. Buy it while you are down to get up at once. Each player can buy one per wave | $1,500 |
 
 ## Build a copy
 
