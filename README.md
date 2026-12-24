@@ -144,7 +144,7 @@ Open `Zombie Zenith.html`. The build includes Three.js, PeerJS, fonts and their 
 
 Use `npm run build -- --invert-y` to start with Invert Y on. A saved choice always takes priority.
 
-`npm run share` builds the web copy and publishes it to [zombie-zenith.pages.dev](https://zombie-zenith.pages.dev/). It needs a Wrangler login to the Cloudflare account that hosts the game. To publish your own copy, set `CLOUDFLARE_ACCOUNT_ID` and change the project name in `tools/share.mjs`. The page asks search engines not to list it, and anyone with the link can play. On a first visit it asks the old address for saved records, as [moved.js](moved.js) explains. Keep that address up until February 2027.
+`npm run share` builds the web copy and publishes it to [zombie-zenith.pages.dev](https://zombie-zenith.pages.dev/). It needs a Wrangler login to the Cloudflare account that hosts the game. It reads that account's ID from `CLOUDFLARE_ACCOUNT_ID`, or else from `cloudflare-account.txt` in Mono's state folder on Ben's PC. In the private copy it refuses uncommitted edits and a commit whose tests haven't passed. `npm run share -- --anyway` skips that check. To publish your own copy, set `CLOUDFLARE_ACCOUNT_ID` and change the project name in `tools/share.mjs`. The page asks search engines not to list it, and anyone with the link can play. On a first visit it asks the old address for saved records, as [moved.js](moved.js) explains. Keep that address up until February 2027.
 
 To check a build on Windows, follow the [playtests](.agents/skills/verify-zombie-zenith/SKILL.md). They open fresh Chrome profiles and leave your settings and records alone.
 
