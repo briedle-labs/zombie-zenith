@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createCombat, newPlayer, newWorld } from './combat.js'
-import { r2 } from './rules.js'
+import { OVERCLOCK, r2 } from './rules.js'
 import { pack, unpack } from './wire.js'
 
 const DT = 1 / 60
@@ -178,6 +178,29 @@ test('a guest sees the drops, their seconds and both timers', () => {
   assert.deepEqual([...guest.drops.values()], [...W.drops.values()].map(d => ({ ...d, t: r2(d.t) })))
   assert.equal(guest.drops.size, 1)
   assert.deepEqual([guest.live, guest.prime, guest.resupply], [r2(W.live), r2(W.prime), 1])
+})
+
+/** Leave a crate two steps away from a hurt player, then have them walk onto it. */
+function walkOnto(kind, hp) {
+  const { W, combat, events, team: [p] } = arrange()
+  Object.assign(p, { hp, hurtT: 0 })
+  W.crates.set(-1, { id: -1, x: p.x, z: p.z - 2, kind })
+  combat.stepWorld(DT)
+  assert.deepEqual([W.crates.size, p.hp, p.oc], [1, hp, 0], 'out of reach')
+  p.z -= 2
+  combat.stepWorld(DT)
+  assert.equal(W.crates.size, 0)
+  assert.deepEqual(events.filter(e => e.k === 'pickup'), [{ k: 'pickup', p: p.id, name: p.name, kind }])
+  return p
+}
+
+test('walking onto a health crate gives back 60 health, up to 100', () => {
+  assert.equal(walkOnto('med', 20).hp, 80)
+  assert.equal(walkOnto('med', 70).hp, 100)
+})
+
+test('walking onto an overclock crate gives the full overclock', () => {
+  assert.equal(walkOnto('oc', 100).oc, OVERCLOCK)
 })
 
 test('the timed supply crate is always a medkit, and clearing a wave leaves none', () => {
