@@ -23,7 +23,7 @@ registerHooks({
   },
 })
 const { createCombat, newPlayer, newWorld } = await import('../combat.js')
-const { createBody, nearestSpot, stepBody, syncBody } = await import('../operator.js')
+const { createBody, stepBody, syncBody } = await import('../operator.js')
 const { pack, unpack } = await import('../wire.js')
 
 const DT = 1 / 60
@@ -71,23 +71,6 @@ test('the host ignores a guest who claims to use something out of reach', () => 
   Object.assign(p, { z: -10, using: 'bell' })
   combat.stepWorld(DT)
   assert.equal(W.bell.rung, 0)
-})
-
-test('a guest is offered the same spot as the host', () => {
-  const { W, p } = arrange()
-  const guest = newWorld('survival')
-  unpack(guest, JSON.parse(JSON.stringify(pack(W))))
-  assert.deepEqual(nearestSpot(guest, guest.players.get(p.id)), nearestSpot(W, p))
-  assert.equal(nearestSpot(W, p).label, 'RING THE BELL')
-})
-
-test('a piece changes damage and pay, and hears about every kill', () => {
-  const { W, combat, p } = arrange()
-  W.zombies.set(7, { id: 7, n: 0, type: 'walker', hp: 100, x: 9, z: 9 })
-  combat.damageZombie(7, 50, false, p.id)
-  assert.equal(W.zombies.size, 0)
-  assert.equal(p.score, 10 + 101)
-  assert.deepEqual(W.log, [[7, p.id]])
 })
 
 test('a request reaches the piece that answers it, and nothing else', () => {

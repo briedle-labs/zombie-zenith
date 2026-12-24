@@ -2,20 +2,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { inviteLink, invitedRoom, typedRoom } from './invite.js'
 
-test('an invite link carries the room code to a friend and back', () => {
-  const link = inviteLink('https://zombie-zenith.pages.dev/', 'K7QX')
-  assert.equal(link, 'https://zombie-zenith.pages.dev/#K7QX')
-  assert.equal(invitedRoom(new URL(link).hash), 'K7QX')
-  assert.equal(invitedRoom('#k7qx'), 'K7QX')
-})
-
-test('a second invite from a friend who joined by link replaces the old room and tracking tags', () => {
-  assert.equal(inviteLink('https://zombie-zenith.pages.dev/?fbclid=abc#K7QX', 'M2NP'), 'https://zombie-zenith.pages.dev/#M2NP')
-})
-
-test('a copy opened from a folder offers no link, and a room still opening has none yet', () => {
+test('an invite link carries only the newest room code, and a copy opened from a folder has none', () => {
+  const site = 'https://zombie-zenith.pages.dev/'
+  assert.equal(inviteLink(site, 'K7QX'), site + '#K7QX')
+  assert.equal(inviteLink(site + '?fbclid=abc#K7QX', 'M2NP'), site + '#M2NP')
   assert.equal(inviteLink('file:///C:/Games/Dead%20Air.html', 'K7QX'), '')
-  assert.equal(inviteLink('https://zombie-zenith.pages.dev/', ''), '')
+  assert.equal(inviteLink(site, ''), '')
+  assert.equal(invitedRoom('#k7qx'), 'K7QX')
 })
 
 test('anything other than a room code opens the ordinary title', () => {

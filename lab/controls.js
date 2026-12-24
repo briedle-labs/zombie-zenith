@@ -407,7 +407,7 @@ export function mountLab({ onSolo, onHost, onApply, onWatch } = {}) {
       ? 'The preview starts at your current room size. Everyone gets the same setup.'
       : s.mix ? 'The enemy counts stay fixed. Choose how many bots to watch.' : 'Watch this many bots. Your live squad size sets the wave count.'
 
-    if (!state.room && s.cash) el.scaleNote.textContent += ' Bots use the selected gear and keep their cash.'
+    if (!state.room && s.cash) el.scaleNote.textContent += ' Bots start with this gear. Casual, Steady and Sharp keep their cash. The others spend it on upgrades.'
 
     el.mixSummary.textContent = s.mix ? `CUSTOM · ${s.mix[0]}W ${s.mix[1]}R ${s.mix[2]}B` : `STANDARD · ${walkers}W ${rec.runners}R ${rec.brutes}B`
     el.mixSummary.classList.toggle('is-set', Boolean(s.mix))

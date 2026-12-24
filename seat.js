@@ -6,7 +6,7 @@ const PAUSE_MS = 200
  * The secret that gives this tab its place back in a room, even after a refresh. A duplicated tab copies it, so
  * the first tab holds a lock on it and the copy makes its own.
  */
-export async function claimSeat({ storage, locks, make = () => crypto.randomUUID().slice(0, 13).replace('-', ''), pause = PAUSE_MS }) {
+export async function claimSeat({ storage, locks, pause = PAUSE_MS }) {
   let seat = ''
   try { seat = storage().getItem(KEY) || '' } catch {}
   // After a refresh the old page may need a moment to let go. Count answers rather than time, because the title
@@ -17,7 +17,7 @@ export async function claimSeat({ storage, locks, make = () => crypto.randomUUID
     mine = await hold(locks, seat)
   }
   if (!mine) {
-    seat = make()
+    seat = crypto.randomUUID().slice(0, 13).replace('-', '')
     await hold(locks, seat)
   }
   try { storage().setItem(KEY, seat) } catch {}

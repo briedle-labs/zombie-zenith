@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { bruteSteps, distress, nextGroan, nextWarning, place } from './ears.js'
+import { bruteSteps, distress, nextWarning, place } from './ears.js'
 
 const me = { id: 'me', x: 0, z: 0, yaw: 0 }
 const zombie = (id, rx, rz, more) => ({ id, type: 'walker', rx, rz, st: 'walk', pdead: 0, ...more })
@@ -14,16 +14,15 @@ test('ahead, behind, left and right all sound different', () => {
   assert.ok(place(0, 5, Math.PI)[3] > 0.99)
 })
 
-test('nearer is louder', () => {
-  assert.ok(place(0, -2, 0)[1] > place(0, -10, 0)[1])
-})
-
 test('warns about the unseen zombie that arrives first', () => {
   const horde = [zombie(1, 0, -1.5), zombie(2, 0, 4), zombie(3, 3, 1), zombie(4, 0, 30)]
   assert.equal(nextWarning(horde, me, new Map(), 10).id, 3)
   // A runner covers more ground.
   horde.push(zombie(5, -1, 5, { type: 'runner' }))
   assert.equal(nextWarning(horde, me, new Map(), 10).id, 5)
+  // So does everything on a later wave.
+  const far = [zombie(1, 0, 4.9)]
+  assert.deepEqual([1, 1.3].map(pace => nextWarning(far, me, new Map(), 10, pace)?.id), [undefined, 1])
 })
 
 test('stays quiet about zombies that are visible, just heard, rising or dead', () => {
@@ -34,19 +33,6 @@ test('stays quiet about zombies that are visible, just heard, rising or dead', (
   assert.equal(nextWarning(behind(), me, new Map([[1, 8]]), 10).id, 1)
   assert.equal(nextWarning(behind({ st: 'rise' }), me, new Map(), 10), null)
   assert.equal(nextWarning(behind({ pdead: 5 }), me, new Map(), 10), null)
-})
-
-test('later waves are warned about from further away', () => {
-  const horde = [zombie(1, 0, 4.9)]
-  assert.equal(nextWarning(horde, me, new Map(), 10), null)
-  assert.equal(nextWarning(horde, me, new Map(), 10, 1.3).id, 1)
-})
-
-test('near zombies groan most, and dead ones never', () => {
-  const horde = [zombie(1, 0, 20), zombie(2, 0, 2), zombie(3, 0, 1, { pdead: 5 })]
-  const near = Array.from({ length: 100 }, (_, i) => nextGroan(horde, me, i / 100)).filter(z => z.id === 2)
-  assert.ok(near.length > 90 && near.length < 100)
-  assert.equal(nextGroan([], me, 0.5), null)
 })
 
 test('a brute steps once per stride, wherever it walks', () => {

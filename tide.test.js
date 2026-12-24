@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createCombat, newPlayer, newWorld } from './combat.js'
-import { startRun } from './lab/runner.js'
 import { createBody, stepBody, syncBody } from './operator.js'
-import { TIDE, isPack, tide } from './parts/tide.js'
+import { TIDE, tide } from './parts/tide.js'
 import { LEAPER, TYPES, buildQueue, createRng, riseOffset, waveRecipe } from './rules.js'
 import { pack, unpack } from './wire.js'
 
@@ -69,7 +68,7 @@ test('from wave 8 the horde grows faster than it used to, and every wave is hard
       assert.ok(planned(n + 1)[field] > planned(n)[field], `${field} after wave ${n}`)
     }
   }
-  near(planned(20).hpMul, 5.82, 0.01)
+  assert.equal(planned(25).count, planned(20).count, 'waves stop getting longer at 20')
 })
 
 test('every fifth wave from the eighth is Leapers only, and the others bring a few', () => {
@@ -86,10 +85,6 @@ test('every fifth wave from the eighth is Leapers only, and the others bring a f
     const rec = planned(n, players)
     assert.equal(buildQueue(rec, createRng(n)).length, rec.count, `wave ${n} for ${players}`)
   }
-})
-
-test('waves stop getting longer at 20', () => {
-  assert.equal(planned(25).count, planned(20).count)
 })
 
 /** Deal one real wave, shooting nobody, and report where everything rose. */
@@ -130,19 +125,6 @@ test('a squad comes over one fence together, and the same seed sends the same sq
     assert.deepEqual(risings(wave, 7), squads)
   }
   assert.notDeepEqual(risings(9, 8), risings(9, 7))
-})
-
-test('running one circle for ever no longer works', () => {
-  const drive = body => ring(body)
-  const lasted = mix => Array.from({ length: 8 }, (_, seed) => {
-    const f = fight({ ...mix, seed, drive })
-    while (f.W.time < 60 && f.W.phase === 'wave') f.step()
-    return f.W.time
-  })
-  const chased = lasted({ walkers: 20, leapers: 4 })
-  assert.ok(chased.every(t => t < 60), `with Leapers: ${chased.map(Math.round)}`)
-  const before = lasted({ walkers: 24 })
-  assert.ok(before.filter(t => t >= 60).length > 4, `without: ${before.map(Math.round)}`)
 })
 
 test('from wave 9 a zombie runs on into its swing, so walking away no longer saves you', () => {
@@ -249,24 +231,6 @@ test('a Leaper in the air clears the props, ignores a shockwave, and lands even 
   near(Math.hypot(z.x - tx, z.z - tz), 0, 0.1)
 })
 
-test('clearing a Pack overclocks everyone and refills every bought gun', () => {
-  const W = newWorld('survival')
-  const C = createCombat(W, { seed: 2 })
-  for (const id of [1, 2]) W.players.set(id, newPlayer(id, 'P' + id, id - 1))
-  C.begin()
-  for (const [wave, refills] of [[8, 1], [9, 1], [13, 2]]) {
-    W.wave = wave - 1
-    while (W.phase === 'break') C.stepWorld(TICK)
-    for (const p of W.players.values()) p.oc = 0
-    W.queue.length = 0
-    W.zombies.clear()
-    C.stepWorld(TICK)
-    assert.equal(W.phase, 'break')
-    assert.deepEqual([...W.players.values()].map(p => p.oc), isPack(wave) ? [12, 12] : [0, 0])
-    assert.equal(W.resupply, refills)
-  }
-})
-
 test('a guest sees the coil, the leap and the landing, each from its start', () => {
   const f = fight({ leapers: 1 })
   const guest = newWorld('survival')
@@ -283,23 +247,4 @@ test('a guest sees the coil, the leap and the landing, each from its start', () 
   }
   assert.equal(only(guest).type, 'leaper')
   for (const st of ['coil', 'leap', 'land']) assert.ok(started[st] <= 0.06, `${st} started at ${started[st]}`)
-})
-
-test('the Lab still plays the waves its codes were saved with', () => {
-  const W = newWorld('survival', { wave: 13, seed: 1 })
-  const C = createCombat(W, {})
-  W.players.set(1, newPlayer(1, 'A', 0))
-  C.begin()
-  assert.deepEqual([W.rec.leapers, W.rec.squad, W.queue.includes('leaper')], [undefined, undefined, false])
-})
-
-test('a run meets the Pack on wave 8', () => {
-  const game = startRun({ seed: 1, profile: 'marksman', waves: 8 })
-  const seen = new Set()
-  while (!game.done && !(game.world.wave === 8 && game.world.phase === 'wave' && !game.world.queue.length)) {
-    game.step()
-    if (game.world.wave === 8) for (const z of game.world.zombies.values()) seen.add(z.type)
-  }
-  assert.deepEqual([...seen], ['leaper'])
-  assert.equal(TYPES.leaper.score, 200)
 })

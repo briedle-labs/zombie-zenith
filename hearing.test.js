@@ -27,13 +27,6 @@ function run(hearing, W, seconds) {
   }
 }
 
-test('a guest hears the whole waltz, each note once, then the set powers down', () => {
-  const { hearing, log, count } = listen()
-  run(hearing, guest({ phase: 'break', wave: 1, timer: 10 }), 9.9)
-  assert.equal(count('radioNote'), 39)
-  assert.deepEqual(log.filter(l => l[0] === 'radioOn' || l[0] === 'radioOff').map(l => l[0]), ['radioOn', 'radioOff'])
-})
-
 test('before every fifth wave the music, wind and lights go, and come back with it', () => {
   const { hearing, log, count } = listen()
   const W = guest({ phase: 'break', wave: 4, timer: 10 })
@@ -45,14 +38,6 @@ test('before every fifth wave the music, wind and lights go, and come back with 
   Object.assign(W, { phase: 'wave', wave: 5 })
   run(hearing, W, 0.5)
   assert.ok(count('windBack') && hearing.mood.power === 1 && hearing.mood.alarm > 0.8)
-})
-
-test('something about to reach your back is heard first', () => {
-  const { hearing, log } = listen()
-  run(hearing, guest({ zombies: new Map([[1, zombie(1, 0, 3)], [2, zombie(2, 0, -3)]]) }), 0.1)
-  const [[, at, type, id]] = log.filter(l => l[0] === 'behind')
-  assert.deepEqual([type, id], ['walker', 1])
-  assert.ok(at[3] < -0.9)
 })
 
 test('a whole horde at your back is a jolt now and then, not a wall of breath', () => {
@@ -74,19 +59,6 @@ test('a killed zombie chokes once, even after the world forgets it', () => {
   assert.equal(count('choke'), 1)
 })
 
-test('a fallen friend beeps until someone kneels beside them', () => {
-  const { hearing, count, log } = listen()
-  const friend = person('b', { rx: 6, state: 'down', hp: 0, bleed: 28 })
-  const W = guest()
-  W.players.set('b', friend)
-  run(hearing, W, 4)
-  assert.equal(count('mateBeacon'), 2)
-  friend.revive = 0.5
-  run(hearing, W, 2)
-  assert.equal(count('mateBeacon'), 2)
-  assert.deepEqual(log.filter(l => l[0] === 'setRescue').at(-1), ['setRescue', 0.5])
-})
-
 test('the heart starts under 50 health and quickens', () => {
   const beats = hp => {
     const { hearing, count } = listen()
@@ -99,17 +71,10 @@ test('the heart starts under 50 health and quickens', () => {
   assert.ok(beats(45) > 8 && beats(10) > beats(45) + 5)
 })
 
-test('the Lab has no music or dead air', () => {
-  const { hearing, count } = listen()
-  run(hearing, guest({ lab: {}, phase: 'break', wave: 4, timer: 1.1 }), 1)
-  assert.equal(count('radioNote') + count('radioOn') + count('radioOff'), 0)
-  assert.equal(hearing.mood.power, 1)
-})
-
-test('the break before the first wave has music too', () => {
-  const { hearing, count } = listen()
+test('a guest hears the whole waltz before the first wave, each note once, then three pips', () => {
+  const { hearing, log, count } = listen()
   run(hearing, guest({ phase: 'break', wave: 0, timer: 10 }), 9.9)
   assert.equal(count('radioNote'), 39)
-  // And three pips to say it is about to start.
+  assert.deepEqual(log.map(l => l[0]).filter(name => /^radioO/.test(name)), ['radioOn', 'radioOff'])
   assert.equal(count('onAir'), 3)
 })

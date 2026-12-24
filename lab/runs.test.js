@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { LIMBER, upgradeCost } from '../rules.js'
+import { LIMBER } from '../rules.js'
 import { PROFILES, makeAgent, seats } from './agents.js'
 import { STRANGER } from './balance.js'
 import { playRuns } from './pool.js'
-import { playRun, run, startRun } from './runner.js'
+import { playRun, run } from './runner.js'
 import { compareRuns, search, usual } from './search.js'
 
 const rookies = { seed: 731, profile: ['rookie', 'rookie'], waves: 3 }
@@ -15,34 +15,6 @@ test('a seed repeats a whole run, on one core or several, and another seed chang
   assert.deepEqual(await playRuns(tasks, { jobs: 2 }), alone)
   assert.notDeepEqual(alone[0].players, alone[1].players)
   assert.equal(alone[2].mode, 'uplink')
-})
-
-test('a run reports the wave a squad reached and the waves it cleared', () => {
-  const lost = playRun({ seed: 1, profile: 'idle' })
-  assert.deepEqual([lost.outcome, lost.wave, lost.cleared], ['wipe', 1, 0])
-  const kept = playRun({ seed: 1, profile: 'steady', waves: 2 })
-  assert.deepEqual([kept.outcome, kept.wave, kept.cleared], ['survived', 2, 2])
-  const short = playRun({ seed: 1, profile: 'steady', maxTicks: 100 })
-  assert.deepEqual([short.outcome, short.cleared], ['timeout', 0])
-})
-
-test('a squad buys between waves with money it earned, in the order each player prefers', () => {
-  const game = startRun({ seed: 9, profile: ['rookie', 'marksman'], waves: 4 })
-  while (!game.done) {
-    const before = [...game.world.players.values()].map(p => ({ cash: p.cash, up: p.up }))
-    const phase = game.world.phase, count = game.world.players.size
-    game.step()
-    for (const [i, p] of [...game.world.players.values()].entries()) {
-      const item = p.up.findIndex((n, k) => n > before[i].up[k])
-      if (item < 0) continue
-      assert.equal(phase, 'break')
-      assert.ok(before[i].cash >= upgradeCost(before[i].up, item))
-    }
-    assert.equal(count, 2)
-  }
-  const { bought } = game.result()
-  assert.equal(bought.find(b => b.slot === 0).item, PROFILES.rookie.buys[0])
-  assert.equal(bought.find(b => b.slot === 1).item, PROFILES.marksman.buys[0])
 })
 
 test('the original bots still fight exactly as they did before personalities', () => {

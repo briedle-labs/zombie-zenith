@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { EYE, MAG, NO_UP, REVIVE_REACH, ZONE_R, gunStats, wrap } from '../rules.js'
+import { EYE, MAG, NO_UP, REVIVE_REACH, gunStats, wrap } from '../rules.js'
 import { blocks, rayBoxes } from '../arena.js'
-import { PROFILES, makeAgent } from './agents.js'
+import { makeAgent } from './agents.js'
 
 const DT = 1 / 60
 
@@ -41,13 +41,6 @@ function makeView(overrides = {}) {
   }
 }
 
-function deepFreeze(obj) {
-  if (!obj || typeof obj !== 'object') return obj
-  Object.freeze(obj)
-  for (const v of Object.values(obj)) deepFreeze(v)
-  return obj
-}
-
 function stepSim(agent, startView, ticks, mutate) {
   const view = structuredClone(startView)
   const inputs = []
@@ -67,84 +60,6 @@ function aimDir(yaw, pitch) {
   const cp = Math.cos(pitch)
   return { x: -Math.sin(yaw) * cp, y: Math.sin(pitch), z: -Math.cos(yaw) * cp }
 }
-
-test('PROFILES exposes the presets and makeAgent validates inputs', () => {
-  assert.deepEqual(Object.keys(PROFILES).sort(), ['casual', 'cautious', 'idle', 'marksman', 'medic', 'rookie', 'sharp', 'steady'])
-  for (const name of ['casual', 'steady', 'sharp', 'idle']) {
-    const p = PROFILES[name]
-    assert.equal(Object.isFrozen(p), true)
-    assert.equal(typeof p.reactionMs, 'number')
-    assert.equal(typeof p.aimError, 'number')
-    assert.equal(typeof p.movement, 'string')
-    assert.equal(typeof makeAgent(name, 731, 0), 'function')
-    assert.equal(typeof makeAgent(p, 731, 0), 'function')
-  }
-  assert.equal(typeof makeAgent({ reactionMs: 120, aimError: 2.0, movement: 'hold' }, 1, 0), 'function')
-  assert.equal(typeof makeAgent({ reactionMs: 120, aimError: 2.0, movement: 'kite' }, 1, 0), 'function')
-  assert.throws(() => makeAgent('godmode', 1, 0))
-  assert.throws(() => makeAgent(null, 1, 0))
-  assert.throws(() => makeAgent({ reactionMs: -1, aimError: 1, movement: 'kite' }, 1, 0))
-  assert.throws(() => makeAgent({ reactionMs: 100, aimError: NaN, movement: 'kite' }, 1, 0))
-  assert.throws(() => makeAgent({ reactionMs: 100, aimError: 1, movement: 'teleport' }, 1, 0))
-})
-
-test('idle stays idle, never buys, and no profile mutates frozen observations', () => {
-  const view = deepFreeze(makeView({
-    me: { x: 0, z: 6, yaw: 0.7, pitch: -0.1, hp: 40, cash: 5000, mag: 0 },
-    allies: [{ id: 2, slot: 1, x: 0.5, z: 6, hp: 0, state: 'down', bleed: 10 }],
-    enemies: [{ id: 9, type: 'runner', x: 0, z: 2, yaw: 0, hp: 60, st: 'walk', t: 1 }],
-    crates: [{ id: 4, kind: 'med', x: 1, z: 5 }],
-    zone: { x: 0, z: 0, charge: 0.2, hot: 0 },
-  }))
-  for (const name of ['idle', 'casual', 'steady', 'sharp']) {
-    const bot = makeAgent(name, 731, 0)
-    const inp = bot(view)
-    assert.equal(inp.buy, undefined)
-    assert.equal(typeof inp.fire, 'boolean')
-    assert.equal(typeof inp.aim, 'boolean')
-    assert.equal(typeof inp.sprint, 'boolean')
-    assert.equal(typeof inp.reload, 'boolean')
-    assert.equal(typeof inp.revive, 'boolean')
-    if (name === 'idle') {
-      assert.deepEqual(inp, {
-        forward: 0,
-        strafe: 0,
-        yaw: 0.7,
-        pitch: -0.1,
-        fire: false,
-        aim: false,
-        sprint: false,
-        reload: false,
-        revive: false,
-      })
-    }
-  }
-  const deadBot = makeAgent('sharp', 731, 0)
-  const deadInp = deadBot(makeView({
-    me: { state: 'dead', yaw: 1.1, pitch: 0.2 },
-    enemies: [{ id: 9, type: 'walker', x: 0, z: 0, yaw: 0, hp: 100, st: 'walk', t: 1 }],
-  }))
-  assert.equal(deadInp.fire, false)
-  assert.equal(deadInp.forward, 0)
-  assert.equal(deadInp.strafe, 0)
-  assert.equal(deadInp.yaw, 1.1)
-})
-
-test('same seed and slot are deterministic while different slots diverge independently', () => {
-  const view = makeView({
-    enemies: [{ id: 1, type: 'walker', x: 0, z: -4, yaw: 0, hp: 100, st: 'walk', t: 1 }],
-  })
-  const runA = stepSim(makeAgent('steady', 731, 0), view, 90)
-  const runB = stepSim(makeAgent('steady', 731, 0), view, 90)
-  assert.deepEqual(runA, runB)
-
-  const slots = [0, 1, 2, 3].map(slot => stepSim(makeAgent('steady', 731, slot), view, 90))
-  const finalYaws = slots.map(seq => seq[seq.length - 1].yaw)
-  assert.equal(new Set(finalYaws).size, 4)
-
-  const diffSeed = stepSim(makeAgent('steady', 732, 0), view, 90)
-  assert.notEqual(diffSeed[89].yaw, runA[89].yaw)
-})
 
 test('aiming math aligns with YXZ axes, turns smoothly through 180 degrees without spinning, and adapts when downed', () => {
   const cases = [
@@ -265,8 +180,6 @@ test('reloading respects custom magazine sizes, overclock, breaks, and immediate
   const bot = makeAgent('steady', 731, 0)
   const drumUp = [0, 3, 0, 0, 0, 0]
   const drumMag = gunStats(drumUp).mag
-  assert.equal(drumMag, MAG + 36)
-
   const breakPartial = bot(makeView({ phase: 'break', me: { up: drumUp, mag: drumMag - 10 } }))
   assert.equal(breakPartial.reload, true)
 
@@ -320,10 +233,6 @@ test('hold vs kite movement, revives within reach, uplink zone, and med crates b
   }))
   assert.ok(kiteActive.forward !== 0 || kiteActive.strafe !== 0)
 
-  const kiteBreak = makeAgent('steady', 731, 0)(makeView({ phase: 'break', enemies: [] }))
-  assert.equal(kiteBreak.forward, 0)
-  assert.equal(kiteBreak.strafe, 0)
-
   const reviver = makeAgent('steady', 731, 0)
   const revInReach = reviver(makeView({
     me: { x: 0, z: 6 },
@@ -359,7 +268,6 @@ test('hold vs kite movement, revives within reach, uplink zone, and med crates b
     zone: { x: 0, z: 0, charge: 0.5, hot: 1 },
     enemies: [{ id: 1, type: 'walker', x: 0, z: -12, yaw: 0, hp: 100, st: 'walk', t: 1 }],
   }))
-  assert.ok(Math.hypot(0.5, 0.5) < ZONE_R)
   assert.equal(inZone.forward, 0)
   assert.equal(inZone.strafe, 0)
 

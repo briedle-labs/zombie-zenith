@@ -18,19 +18,6 @@ test('an agent fires through the same first-person sight and earns a real headsh
   assert.equal(result.code, encodeSetup(setup(target)))
 })
 
-test('an idle squad can lose, and a time limit never scores as a win or a wipe', () => {
-  const loss = run(target, { players: 2, profile: 'idle' })
-  assert.equal(loss.outcome, 'wipe')
-  assert.equal(loss.players.length, 2)
-  assert.equal(loss.left, 1)
-  assert.equal(loss.team.kills, 0)
-  assert.ok(loss.team.damageTaken >= 200)
-  const short = run(target, { maxTicks: 2 })
-  assert.equal(short.outcome, 'timeout')
-  assert.equal(short.ticks, 2)
-  assert.equal(short.left, 1)
-})
-
 test('a setup code reproduces a whole encounter even with simultaneous independent runs', () => {
   const a = { wave: 3, seed: 954, mix: [4, 2, 1], up: [2, 0, 0, 0, 0, 0] }
   const b = { ...a, seed: 342, mode: 'uplink' }

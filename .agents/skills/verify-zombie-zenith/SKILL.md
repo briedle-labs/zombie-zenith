@@ -32,9 +32,17 @@ uv run --script tools/control-zombie-zenith.py drive survival
 ```
 
 - **Offline:** `survival uplink settings career lab custom watch wipe debrief`
-- **Online**, in temporary rooms over the real PeerJS service and WebRTC: `room invite rescue rejoin friends capacity labroom labthree labfour labdrop`
+- **Rooms**, over real WebRTC between local Chrome profiles: `room invite rescue rejoin friends capacity labroom labthree labfour labdrop`
 
-Keep room codes private, and use only rooms the run creates. Only `drive invite` starts a server, on this machine while it runs. Never set game state, seed records or bypass the lobby to get a pass.
+Run room drives through the skill's wrapper. It answers the PeerJS signaling requests itself and Chrome can look up no outside address, so nothing reaches the public service that live players use.
+
+```sh
+uv run --script .agents/skills/verify-zombie-zenith/scripts/local-rooms.py drive room
+```
+
+It must end with `PASS`, then a count of signaling connections above zero. `control-zombie-zenith.py drive room` plays the same journey through the public PeerJS service. Use that only to check the service itself. The wrapper has run on Linux but was not run on Windows.
+
+Use only rooms the run creates. Only `drive invite` starts a server, on this machine while it runs. Never set game state, seed records or bypass the lobby to get a pass.
 
 For combat, XP or squad record changes also run `npm test`. For simulation or playback changes see [bot playback](features/bots.md).
 
@@ -42,15 +50,15 @@ To test the alternative default, run `npm run build -- --invert-y`, then `drive 
 
 ## Linux cloud worker
 
-Node.js, uv and `google-chrome` are already there. All 19 drives take 27 minutes one at a time, so loop them in the background and record each failure.
+Node.js, uv and `google-chrome` are already there. All 19 drives take 27 minutes one at a time, so loop them in the background and record each failure. Running solo and two-player drives in pairs on four cores passed but was no faster.
 
-- Seven `look-zombie-zenith.py` scenes take 3 min 15 s. Solo drives take 35 to 80 seconds, two-player rooms 1 to 2 minutes, `labthree` 2, `capacity` 4 and `labfour` 5. The first run downloads 52 MB of Playwright.
-- With no graphics card, the driver uses a small canvas, low Effects and waits six times as long. Judge art from `look-zombie-zenith.py`, and leave `--time` to a PC with a graphics card.
+- Seven `look-zombie-zenith.py` scenes take 3 min 15 s, and all the posed [late wave](features/late-waves.md) scenes 7 minutes, so narrow those with `--only REGEX`. Solo drives take 35 to 80 seconds, two-player rooms 1 to 2 minutes, `labthree` 2, `capacity` 4 to 7 and `labfour` 5. The first run downloads 52 MB of Playwright.
+- With no graphics card, the driver uses a small canvas, low Effects (except in `settings`) and waits six times as long. Judge art from `look-zombie-zenith.py`, and leave `--time` to a PC with a graphics card.
 - In a new check, wrap time limits in `limit()` and use `hold()` when match time must pass. Never write `localStorage` from an init script on a page that reloads. Chrome then drops saved records on about half of the reloads.
 
 ## Look and speed
 
-For scenery, character, effect or on-screen display changes, photograph the affected scenes and compare them with the last release. `--low` shows Effects on Low. Page errors make it fail.
+For scenery, character, effect or on-screen display changes, photograph the affected scenes and compare them with the last release. `--low` shows Effects on Low. Page errors make it fail. The posed scenes behind [late waves](features/late-waves.md) are always built from this checkout, so `--file` has no effect on them.
 
 ```sh
 uv run --script tools/look-zombie-zenith.py title aim close yard yard-night dusk night late uplink --out output/look
@@ -58,18 +66,6 @@ uv run --script tools/look-zombie-zenith.py late --time 20 --size 2560x1440 --sc
 ```
 
 `--time` measures an uncapped wave 20 bot fight and takes the whole graphics card. Time the old and new packages in turn, because a busy PC adds long frames. The game lowers its resolution when the card falls behind, so check the canvas width before trusting a faster result.
-
-## Late waves
-
-The drives stay in the opening waves. The Pack, zombie squads, drops, gun lockers and the Mast need a run that lasts, because the Lab plays none of them. Check these by hand or with a bot at the controls, on both screens of a room:
-
-- **Wave 3:** the fifth kill leaves HOT MIC. When one player takes it, the other sees the banner and the name in the feed.
-- **After wave 1 and wave 5:** the locker signs light, then the Mast. Each purchase shows in the other player's feed. **Q** and the wheel swap guns, and the reserve counts down for its owner.
-- **Wave 8:** a Leaper crouches, shrieks and flies in an arc on both screens. Clearing the wave overclocks everyone.
-- **Wave 9 and later:** a fence marker appears where each zombie squad climbs.
-- **Joining late:** a new friend who joins on wave 6 starts with $5,000.
-
-`npm test` covers a friend who joins on wave 6, and the 20 seconds a friend is left alone before **Deploy**. No drive waits those 20 seconds out. Run `node lab/balance.js` after any change to how hard the game is.
 
 ## Evidence
 

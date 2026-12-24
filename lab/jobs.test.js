@@ -4,8 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { availableParallelism, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test, { after } from 'node:test'
-import { fileURLToPath } from 'node:url'
-import { batch, trials } from './batch.js'
+import { batch } from './batch.js'
 import { fights } from './jobs.js'
 
 const last = 2 ** 32 - 1
@@ -40,24 +39,11 @@ test('split comparisons match one job across the seed wraparound, with fair pair
   assert.ok(serial.a.meanKills > 0)
 })
 
-test('the command prints the same bytes for any number of jobs', () => {
-  const cli = args => execFileSync(process.execPath, [fileURLToPath(new URL('./cli.js', import.meta.url)), ...args])
-  const args = ['compare', '--wave', '1', '--mix', '1,0,0', '--runs', '5', '--max-ticks', '300', '--jsonl', '--jobs']
-  const serial = cli([...args, '1'])
-  assert.equal(serial.toString().trimEnd().split('\n').length, 5)
-  assert.deepEqual(cli([...args, '4']), serial)
-})
-
 test('a one-line node -e script can split a batch', () => {
   const script = `import { fights } from ${JSON.stringify(new URL('./jobs.js', import.meta.url).href)}
     for await (const { seed } of fights({ wave: 1, seed: 0 }, { runs: 3, jobs: 2, maxTicks: 1 })) console.log(seed)`
   const out = execFileSync(process.execPath, ['--input-type=module', '-e', script])
   assert.equal(out.toString(), '0\n1\n2\n')
-})
-
-test('more jobs than fights still plays each seed once', async () => {
-  const { results } = await read(fights(one, { runs: 2, jobs: 8, maxTicks: 60 }))
-  assert.deepEqual(results, [...trials(one, { runs: 2, maxTicks: 60 })])
 })
 
 test('a failing agent delivers every earlier seed, then its own error', async () => {

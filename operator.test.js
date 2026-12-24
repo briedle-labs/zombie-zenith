@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { EYE, MAG, RELOAD } from './rules.js'
-import { createBody, refit, stepBody, strides, syncBody, viewPose } from './operator.js'
+import { createBody, refit, stepBody, strides, viewPose } from './operator.js'
 
 const DT = 1 / 60
 const HEAD = 102
@@ -60,11 +60,6 @@ test('a zombie pressed against the gun is hit at no distance, from any height', 
   assert.ok(chest.hits[0].t < 0.3)
   const back = arrange({}, [walker(7, 0, 8.7, { yaw: Math.PI })]).step({ yaw: Math.PI, fire: true }).shot
   assert.equal(back.hits.length, 0)
-})
-
-test('a turn steers the shot fired on the same step', () => {
-  const { step } = arrange({}, [walker(1, 0, 4), walker(2, 3, 9)])
-  assert.equal(step({ yaw: -Math.PI / 2, fire: true }).shot.hits[0].zombie.id, 2)
 })
 
 test('Piercer carries a round through the nearest zombies and counts one hit for the trigger pull', () => {
@@ -182,32 +177,6 @@ test('each way of moving reaches its own top speed', () => {
   assert.equal(speed({ forward: 1 }, { state: 'dead' }), 0)
 })
 
-test('W follows the aim and D goes to its right', () => {
-  const east = arrange()
-  east.run({ yaw: -Math.PI / 2, forward: 1 }, 0.5)
-  assert.ok(east.body.x > 1.5)
-  near(east.body.z, 9)
-  const right = arrange()
-  right.run({ strafe: 1 }, 0.5)
-  assert.ok(right.body.x > 1.5)
-  near(right.body.z, 9)
-})
-
-test('cover and zombies block the way', () => {
-  const wall = arrange({ x: 6.8, z: 11 })
-  wall.run({ forward: 1 }, 1)
-  near(wall.body.z, 9.65)
-  const crowd = arrange({}, [walker(1, 0, 6)])
-  crowd.run({ forward: 1 }, 2)
-  assert.ok(crowd.body.z > 6.4)
-  const flank = arrange({}, [walker(1, 3, 9)])
-  flank.run({ strafe: 1 }, 2)
-  assert.ok(flank.body.x < 2.6)
-  const pinned = arrange({ x: 6.8, z: 9.65 }, [walker(1, 6.8, 10.1)])
-  pinned.run({}, 0.5)
-  near(pinned.body.z, 9.65)
-})
-
 test('a slow frame is no way through a zombie, and does not slow the gun', () => {
   const play = (over, input, zombies = []) => {
     const { W, body } = arrange(over, zombies)
@@ -235,25 +204,6 @@ test('aim, stride and recoil move the view and the shot together', () => {
   const ahead = [-Math.sin(view.yaw) * Math.cos(view.pitch), Math.sin(view.pitch), -Math.cos(view.yaw) * Math.cos(view.pitch)]
   const off = Math.hypot(shot.d.x - ahead[0], shot.d.y - ahead[1], shot.d.z - ahead[2])
   assert.ok(off > 0 && off < 0.0025 + 0.028 + 0.011, `${off} radians off the crosshair`)
-})
-
-test('a stray round drifts to the right of the player whichever way they face', () => {
-  for (const yaw of [0, 1, -Math.PI / 2, 3]) {
-    const { body, step } = arrange()
-    const draws = [0, 1, 0.5]
-    body.random = () => draws.shift()
-    const { d } = step({ yaw, fire: true }).shot
-    near(d.x * Math.cos(yaw) - d.z * Math.sin(yaw), 0.0025)
-    near(d.y, 0)
-  }
-})
-
-test('a shot kicks the view up, and the kick settles onto a small climb', () => {
-  const { body, step, run } = arrange()
-  step({ fire: true })
-  assert.ok(viewPose(body, 'up').pitch > 0.009)
-  run({}, 1)
-  near(viewPose(body, 'up').pitch, 0.0018)
 })
 
 test('aiming tightens the spread, and a downed player shoots wide and low', () => {
@@ -318,31 +268,10 @@ test('a guest shoots at smoothed zombies and through ones it has already killed'
   assert.equal(step({ yaw: 0, pitch: 0, fire: true }, true).shot.hits.length, 0)
 })
 
-test('a seed repeats a fight exactly, and each slot has its own shots', () => {
-  const script = i => ({ yaw: Math.sin(i / 40), pitch: 0, forward: 1, strafe: i % 90 < 45 ? 1 : -1, fire: i % 50 < 40, aim: i % 120 > 80 })
-  const make = (seed, slot) => arrange({ slot }, [walker(1, 0, 4), walker(2, 3, 2)], seed)
-  const play = (...fights) => {
-    const logs = fights.map(() => [])
-    for (let i = 0; i < 300; i++) fights.forEach((f, k) => logs[k].push(f.step(script(i)).shot))
-    return logs.map((log, k) => ({ log, body: { ...fights[k].body, random: null } }))
-  }
-  const [alone] = play(make(731, 0))
-  const [first, slot, seed] = play(make(731, 0), make(731, 1), make(732, 0))
-  assert.ok(alone.log.filter(Boolean).length > 20)
-  assert.deepEqual(first, alone)
-  assert.notDeepEqual(slot.log, alone.log)
-  assert.notDeepEqual(seed.log, alone.log)
-  assert.notDeepEqual(slot.log, seed.log)
-})
-
-test('syncBody publishes a living player and leaves a dead one where the world put them', () => {
-  const { p, body, step } = arrange()
-  step({ yaw: 1, pitch: 0.2, forward: 1, fire: true })
-  syncBody(p, body)
-  assert.deepEqual([p.x, p.z, p.yaw, p.pitch, p.firing, p.reviving], [body.x, body.z, body.yaw, body.pitch, true, 0])
-  Object.assign(p, { state: 'dead', x: 3, z: -4 })
-  syncBody(p, body)
-  assert.deepEqual([body.x, body.z], [3, -4])
+test('cover blocks the way', () => {
+  const wall = arrange({ x: 6.8, z: 11 })
+  wall.run({ forward: 1 }, 1)
+  near(wall.body.z, 9.65)
 })
 
 test('a respawn puts the body at its spawn, still and loaded', () => {

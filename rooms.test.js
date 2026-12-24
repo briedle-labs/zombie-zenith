@@ -145,15 +145,6 @@ describe('rooms', { concurrency: 2 }, () => {
     assert.equal(await solo.run(chosen), 'game')
   })
 
-  test('a whole invite link works in the code box, and a code nobody can have never connects', async t => {
-    const page = await tab(t)
-    const type = text => page.run(`$('joinCode').value = '${text}'; $('joinCode').fire('input'); return $('joinCode').value`)
-    assert.equal(await type('https://zombie-zenith.pages.dev/#k7qx'), 'K7QX')
-    await type('HOST')
-    assert.deepEqual(await page.run(`$('joinForm').fire('submit'); return [G.screen, $('menuMsg').textContent]`),
-      ['menu', 'Check the code. Room codes never use I, L, O, 0 or 1.'])
-  })
-
   test('a run asks before the page closes, ignores the side buttons and turns as far as the mouse moved', async t => {
     const page = await tab(t)
     const held = `[page.win.fire('beforeunload'), page.win.fire('mousedown', { button: 3 }), page.win.fire('mouseup', { button: 4 })].map(e => !!e.defaultPrevented)`

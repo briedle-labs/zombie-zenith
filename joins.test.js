@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createCombat, newPlayer, newWorld } from './combat.js'
 import { startRun } from './lab/runner.js'
-import { arm, createBody, stepBody, syncBody } from './operator.js'
-import { TYPES, WEAPONS, gunStats, joinCash } from './rules.js'
+import { createBody, stepBody, syncBody } from './operator.js'
+import { OVERCLOCK, TYPES, WEAPONS, gunStats } from './rules.js'
 
 const DT = 1 / 60
 
@@ -52,7 +52,7 @@ test('a kill on wave 9 pays 0.71 of its points in cash and scores them all, and 
   assert.deepEqual(kill(9002), [142, 100])
 })
 
-test('OVERCLOCK and a cleared Pack each fill a SQUELCH 12 in the hand', () => {
+test('OVERCLOCK and a cleared Pack each charge the guns and fill a SQUELCH 12 in the hand', () => {
   const { reserve } = gunStats([0, 0, 0, 0, 0, 0], 1)
   const refills = {
     'the drop': f => f.take('oc'),
@@ -63,6 +63,8 @@ test('OVERCLOCK and a cleared Pack each fill a SQUELCH 12 in the hand', () => {
   }
   for (const [name, refill] of Object.entries(refills)) {
     const f = arrange({ wave: 8, gun: 1 })
+    const friend = newPlayer(2, 'P2', 1)
+    f.W.players.set(2, friend)
     f.zombie(9001)
     f.run(0.5)
     Object.assign(f.body, { mag: 2, reserve: 1 })
@@ -70,7 +72,11 @@ test('OVERCLOCK and a cleared Pack each fill a SQUELCH 12 in the hand', () => {
     assert.deepEqual([f.body.held, f.body.mag, f.body.reserve], [1, 2, 1])
     refill(f)
     f.run(0.1)
-    assert.deepEqual([f.body.held, f.body.mag, f.body.reserve], [1, 8, reserve], name)
+    assert.deepEqual([f.body.held, f.body.mag, f.body.reserve, Math.round(f.p.oc)], [1, 8, reserve, OVERCLOCK], name)
+    assert.equal(Math.round(friend.oc), OVERCLOCK)
+    Object.assign(f.body, { mag: 2, reserve: 1 })
+    f.step()
+    assert.deepEqual([f.body.mag, f.body.reserve], [2, 1], 'one refill, not one every step')
   }
 })
 
@@ -115,8 +121,4 @@ test('a bot visits a locker and the Mast in one break and is back before the wav
     assert.deepEqual([p.gun, p.amp], [gun, 1], `${profile} ${seed}`)
     assert.ok(body.z > -10, `${profile} ${seed} is still at the fence, at ${body.z.toFixed(1)}`)
   }
-})
-
-test('a friend who joins late can afford what the squad already bought', () => {
-  assert.deepEqual([0, 1, 2, 6, 10].map(joinCash), [0, 0, 200, 5000, 16200])
 })

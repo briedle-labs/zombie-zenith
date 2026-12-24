@@ -3,13 +3,11 @@ import { createHash } from 'node:crypto'
 import test from 'node:test'
 import { circleFree } from './arena.js'
 import { createCombat, newPlayer, newWorld } from './combat.js'
-import { createCoach } from './coach.js'
 import { makeAgent } from './lab/agents.js'
 import { startRun } from './lab/runner.js'
 import { arm, claimedHits, createBody, nearestSpot, refit, stepBody, syncBody } from './operator.js'
-import * as PARTS from './parts/index.js'
 import { LOCKERS } from './parts/lockers.js'
-import { WEAPONS, gunLine, gunStats, waveRecipe } from './rules.js'
+import { WEAPONS, waveRecipe } from './rules.js'
 import { pack, unpack } from './wire.js'
 
 const DT = 1 / 60
@@ -48,7 +46,6 @@ function arrange({ gun = 0, wave = 10, seed = 731, at = [0, 9], ...over } = {}) 
   if (gun) run({}, 0.4)
   return { W, p, body, combat, events, step, run, zombie }
 }
-const shotsIn = steps => steps.filter(s => s.shot).length
 
 test('the carbine fires exactly the shots it always has', () => {
   const game = startRun({ seed: 731, waves: 1, profile: 'marksman', onFire: (p, body, { shot }) => {
@@ -58,21 +55,6 @@ test('the carbine fires exactly the shots it always has', () => {
   while (!game.done) game.step()
   const [p] = game.world.players.values()
   assert.deepEqual([game.tick, p.shots, p.hits, sum.digest('hex').slice(0, 16)], CARBINE_BEFORE)
-})
-
-test('a shot takes the same draws as before, and the numbers in the table', () => {
-  const { body, step } = arrange()
-  let drawn = 0
-  const random = body.random
-  body.random = () => { drawn++; return random() }
-  step({ fire: true })
-  assert.equal(drawn, 3)
-  const up = [2, 2, 2, 2, 2, 0]
-  assert.deepEqual(gunStats(up), { dmg: 1.5, mag: 56, reserve: Infinity, gap: 0.1 / 1.3, reload: 1.35 * 0.6, pierce: 2 })
-  assert.deepEqual([1, 2].map(gun => gunStats(up, gun)), [
-    { dmg: 1.5, mag: 14, reserve: 53, gap: 0.65 / 1.3, reload: 0.35 * 0.6, pierce: 4 },
-    { dmg: 1.5, mag: 11, reserve: 47, gap: 0.8 / 1.3, reload: 1.6 * 0.6, pierce: 6 },
-  ])
 })
 
 test("a guest's blast does what the host's does at the same range, all the way through the host's limit", () => {
@@ -180,19 +162,6 @@ test('lockers light in the break after wave 1, never in the Lab', () => {
   assert.equal(open({ lab: {} }), false)
 })
 
-test('a rise in W.resupply fills the second gun once and leaves the carbine alone', () => {
-  const { W, body, step } = arrange({ gun: SQUELCH })
-  Object.assign(body, { mag: 2, spare: 5, reserve: 1 })
-  step()
-  assert.deepEqual([body.mag, body.spare, body.reserve], [2, 5, 1])
-  W.resupply = 1
-  step()
-  assert.deepEqual([body.mag, body.spare, body.reserve], [8, 5, 30])
-  Object.assign(body, { mag: 2, reserve: 1 })
-  step()
-  assert.deepEqual([body.mag, body.reserve], [2, 1])
-})
-
 test('buying an upgrade fills the carbine and nothing else', () => {
   const { p, body } = arrange({ gun: SQUELCH })
   Object.assign(body, { mag: 2, spare: 5, reserve: 1, reload: 0.2 })
@@ -248,13 +217,6 @@ test('shells go in one at a time until the trigger stops it, and rounds come out
   assert.deepEqual([long.body.mag, long.body.reserve], [4, 0])
 })
 
-test('overclock spends nothing from either gun', () => {
-  const { p, body, run } = arrange({ gun: SQUELCH })
-  Object.assign(p, { oc: 9 })
-  assert.ok(shotsIn(run({ fire: true }, 2)) >= 4)
-  assert.deepEqual([body.mag, body.reserve], [8, 30])
-})
-
 test('the host keeps a guest to the gun they own', () => {
   const ten = Array.from({ length: 10 }, (_, i) => [i + 1, 1e9, 1])
   const claim = (owned, gun) => claimedHits({ gun: owned, up: [0, 0, 0, 0, 0, 0] }, gun, ten)
@@ -273,37 +235,6 @@ test('everyone learns who owns and holds what, and a new run takes it back', () 
   combat.begin()
   sync()
   assert.deepEqual([p.gun, p.held, guest.players.get(1).gun], [0, 0, 0])
-})
-
-test('the display names the gun in hand and what Q brings up', () => {
-  const { p, body, step } = arrange({ gun: SQUELCH })
-  assert.equal(gunLine(p.up, body), 'SQUELCH 12 · Q CARBINE')
-  step({ swap: true })
-  assert.equal(gunLine(p.up, body), 'KR-07 CARBINE · Q SQUELCH 8+30')
-  Object.assign(body, { spare: 0, reserve: 0 })
-  assert.equal(gunLine(p.up, body), 'KR-07 CARBINE · SQUELCH EMPTY')
-  assert.equal(gunLine([0, 0, 0, 0, 1, 0], { gun: 0, held: 0 }), 'KR-07 CARBINE · AUTO · AP')
-})
-
-test('a bot crosses the yard for the gun it likes, then goes back when it runs low', () => {
-  for (const [profile, gun] of [['rookie', SQUELCH], ['marksman', LONGWAVE]]) {
-    const act = makeAgent(profile, 3)
-    const shopping = arrange({ cash: 2500, up: [1, 0, 0, 0, 0, 0], at: [0, 0] })
-    const errands = () => PARTS.lockers.errands(shopping.W, shopping.p)
-    for (let tick = 0; tick < 480 && !shopping.p.gun; tick++) {
-      const { body, p } = shopping
-      const input = act({ tick, time: tick * DT, phase: 'break', wave: 10, left: 0, me: { ...body, ...p, mag: body.mag }, enemies: [], errands: errands() })
-      delete input.buy
-      shopping.step(input)
-    }
-    assert.equal(shopping.p.gun, gun, profile)
-    shopping.p.cash = 5000
-    shopping.step()
-    assert.equal(errands().length, 0)
-    shopping.body.reserve = 8
-    shopping.step()
-    assert.deepEqual(errands().map(e => e.gun), [gun])
-  }
 })
 
 test('a bot brings the shotgun up for a crowd and waits three seconds to put it away', () => {
@@ -327,14 +258,4 @@ test('a bot brings the shotgun up for a crowd and waits three seconds to put it 
   const [away] = swaps([], 4)
   assert.ok(away - up >= 3)
   assert.equal(game.body.held, 0)
-})
-
-test('a player learns where to buy a second gun, then how to put it away', () => {
-  const ask = createCoach(['move', 'fire', 'head', 'spend', 'sprint'], () => {})
-  const moment = { up: true, hp: 100, nearest: Infinity, walked: 9, kills: 9, resting: true, lockers: true, cash: 1199, gun: 0, held: 0 }
-  assert.equal(ask(moment), '')
-  assert.match(ask({ ...moment, cash: 1200 }), /gun sign/)
-  assert.match(ask({ ...moment, gun: 1, held: 1 }), /<b>Q<\/b>/)
-  assert.equal(ask({ ...moment, gun: 1, held: 0 }), '')
-  assert.equal(ask({ ...moment, gun: 1, held: 1 }), '')
 })

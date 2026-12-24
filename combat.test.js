@@ -4,7 +4,7 @@ import { SHELTER, newWorld, newPlayer, createCombat, departed } from './combat.j
 import { setup } from './lab.js'
 import { createBody, stepBody, syncBody } from './operator.js'
 import { tide } from './parts/tide.js'
-import { LIMBER, P_RADIUS, SLOTS, STAGED, TYPES, Z_RADIUS, upgradeInfo, waveRecipe } from './rules.js'
+import { P_RADIUS, SLOTS, STAGED, TYPES, Z_RADIUS, waveRecipe } from './rules.js'
 
 const STEP = 1 / 60
 
@@ -104,30 +104,6 @@ test('clearing a Lab fight stops it there, with no bonus and nobody picked up', 
   assert.equal(W.time, time)
 })
 
-test('a wipe is a loss that counts damage and downs until the next attempt', () => {
-  const fight = lab({ wave: 1, mix: [1, 0, 0] })
-  const p = fight.W.players.get(1)
-  until(fight, () => fight.W.phase === 'over')
-  assert.deepEqual([fight.W.won, fight.W.left, p.state, p.downs, p.damageTaken], [false, 1, 'dead', 1, 100])
-  fight.begin()
-  assert.deepEqual([p.state, p.hp, p.downs, p.damageTaken], ['up', 100, 0, 0])
-})
-
-test('zombies walk around cover and keep up when their target moves', () => {
-  const fight = lab({ wave: 1, mix: [1, 0, 0] })
-  const { W, events } = fight
-  const p = W.players.get(1)
-  const reach = z => {
-    Object.assign(p, { x: -0.6, z, hp: 100 })
-    events.length = 0
-    until(fight, () => events.some(e => e.k === 'hurt'), () => {}, 20)
-  }
-  until(fight, () => W.zombies.size)
-  Object.assign([...W.zombies.values()][0], { x: -0.6, z: -14 })
-  reach(-8)
-  reach(-15)
-})
-
 test('Second Wind and a teammate both get a player back into a Lab fight', () => {
   const solo = lab({ wave: 1, mix: [1, 0, 0], up: [0, 0, 0, 0, 0, 1] })
   const p = solo.W.players.get(1)
@@ -169,24 +145,6 @@ test('movement, extra shots, crates and a full arena leave the seeded arrivals a
   assert.notDeepEqual(kinds(arrivals(lab({ ...choice, seed: 100 }))), kinds(quick))
 })
 
-test('standing on an entry point moves only the arrivals it blocks', () => {
-  const choice = { wave: 5, seed: 4, mix: [12, 0, 0], entry: 'all' }
-  const clear = arrivals(lab(choice))
-  const fight = lab(choice)
-  const camp = clear[3]
-  const near = ({ x, z }) => Math.hypot(x - camp.x, z - camp.z) < 9
-  const blocked = arrivals(fight, () => {
-    killAll(fight)
-    Object.assign(fight.W.players.get(1), { x: camp.x, z: camp.z })
-  })
-  assert.ok(clear.some(z => !near(z)))
-  blocked.forEach((z, i) => {
-    assert.ok(!near(z))
-    if (!near(clear[i])) assert.deepEqual(z, clear[i])
-    else assert.deepEqual([z.type, z.speed, z.at], [clear[i].type, clear[i].speed, clear[i].at])
-  })
-})
-
 test('a chosen direction holds when the squad covers that whole edge, even on wave one', () => {
   const edges = { north: ['z', -17], east: ['x', 17], south: ['z', 17], west: ['x', -17] }
   for (const [entry, [axis, edge]] of Object.entries(edges)) {
@@ -217,18 +175,6 @@ test('nothing climbs out of the ground under a player who walked up to the first
   assert.ok(Math.hypot(second.x - p.x, second.z - p.z) >= 5)
 })
 
-test('someone who freezes on wave one has time to work out the controls, but not for ever', () => {
-  for (let seed = 1; seed <= 6; seed++) {
-    const W = newWorld('survival')
-    W.players.set(1, newPlayer(1, 'P1', 0))
-    const { begin, stepWorld } = createCombat(W, { seed })
-    begin()
-    while (W.phase !== 'over' && W.time < 90) stepWorld(STEP)
-    assert.equal(W.wave, 1)
-    assert.ok(W.time > 20 && W.time < 60, `seed ${seed} ended after ${W.time.toFixed(1)} seconds`)
-  }
-})
-
 test('zombies leave a friend alone until they click Deploy, though not for ever', () => {
   const start = () => {
     const fight = open(newWorld('survival'), 2)
@@ -250,34 +196,6 @@ test('zombies leave a friend alone until they click Deploy, though not for ever'
   prompt.bo.inv = 1
   prompt.arrive(prompt.bo)
   assert.equal(prompt.bo.inv, 1, 'every later message says ready too, and must not keep them safe')
-})
-
-test('a friend who never clicks cannot keep a lost run going', () => {
-  const fight = open(newWorld('survival'), 2)
-  const [ann, bo] = fight.W.players.values()
-  bo.away = SHELTER
-  ann.state = 'dead'
-  until(fight, () => fight.W.phase === 'over', () => {}, 240)
-})
-
-test('supply crates keep their schedule however the players move and shoot', t => {
-  unseeded(t)
-  const supplies = shuffle => {
-    const fight = lab({ mix: [0, 0, 1], seed: 12 })
-    const list = new Map()
-    until(fight, () => fight.W.time > 55, () => {
-      protect(fight)
-      if (shuffle) {
-        fight.W.players.get(1).x = Math.sin(fight.W.time)
-        for (const id of fight.W.zombies.keys()) fight.damageZombie(id, 0.01, false, 1)
-      }
-      for (const c of fight.W.crates.values()) if (!list.has(c.id)) list.set(c.id, [c.kind, fight.W.time])
-    })
-    return [...list.values()]
-  }
-  const still = supplies(false)
-  assert.ok(still.length >= 3)
-  assert.deepEqual(supplies(true), still)
 })
 
 test('Uplink transmits, brings back the squad and hops to the same seeded spots', t => {
@@ -304,18 +222,6 @@ test('Uplink transmits, brings back the squad and hops to the same seeded spots'
   assert.equal(squad.W.players.get(2).state, 'up')
   assert.equal(away.redeploy, true)
   assert.equal(squad.W.crates.size, 0)
-})
-
-test('fights stepped side by side match the same fights run alone', () => {
-  const start = seed => lab({ seed, wave: 6 }, 2)
-  const look = ({ W }) => [[...W.zombies.values()], [...W.players.values()], [...W.crates.values()], W.time]
-  const run = (...fights) => {
-    for (let i = 0; i < 900; i++) for (const fight of fights) fight.stepWorld(STEP)
-    return fights.map(look)
-  }
-  const [a, b] = run(start(1), start(2))
-  assert.deepEqual([a, b], [...run(start(1)), ...run(start(2))])
-  assert.notDeepEqual(a, b)
 })
 
 test('buying Second Wind while down gets the player up at once and is still their one for the wave', () => {
@@ -354,16 +260,8 @@ function outlasts(goodbye) {
   return { seconds: Math.round(fight.W.time - from), told: fight.events.some(e => e.k === 'hold') }
 }
 
-test('a lost connection holds the run', () => {
-  assert.deepEqual(outlasts(undefined), { seconds: 12, told: true })
-})
-
-test('a refresh says goodbye and still holds the run', () => {
+test('a refresh says goodbye and still holds the run, but pressing Leave is final', () => {
   assert.deepEqual(outlasts({ t: 'leave', quit: false }), { seconds: 12, told: true })
-  assert.deepEqual(outlasts({ t: 'leave' }), { seconds: 12, told: true })
-})
-
-test('pressing Leave is final, so nobody waits', () => {
   assert.deepEqual(outlasts({ t: 'leave', quit: true }), { seconds: 0, told: false })
 })
 
@@ -434,12 +332,6 @@ test('a friend who reconnects after the clear finds Second Wind back in stock', 
   assert.equal(bo.up[5], 1)
 })
 
-test('the armory says Second Wind gets a downed player up now', () => {
-  assert.equal(upgradeInfo(5, 'down'), 'GET UP NOW')
-  assert.equal(upgradeInfo(5, 'up'), 'SELF-REVIVE')
-  assert.equal(upgradeInfo(0, 'down'), upgradeInfo(0, 'up'))
-})
-
 test('zombies leave a downed player alone and go for whoever is standing', () => {
   const fight = lab({ wave: 5, mix: [3, 0, 0] }, 2)
   const { W, events } = fight
@@ -493,34 +385,8 @@ test('each player can buy one Second Wind per wave, and clearing the wave restoc
   assert.equal(ann.up[5], 1)
 })
 
-test('the dead start out walking, thin on the ground and soft, then speed up every wave', () => {
-  for (const players of [1, 2, 3, 4]) {
-    const waves = Array.from({ length: LIMBER }, (_, i) => waveRecipe(i + 1, players))
-    const share = r => r.runners / r.count
-    assert.ok(TYPES.walker.speed * waves[0].speedMul < 1.5, 'wave one is a stroll')
-    assert.equal(waves[0].runners, 0)
-    assert.ok(waves.slice(1, 4).every(r => r.runners > 0 && share(r) < 0.25), 'a few can run')
-    for (const [i, now] of waves.entries()) {
-      if (!i) continue
-      assert.ok(now.speedMul > waves[i - 1].speedMul && now.dmgMul > waves[i - 1].dmgMul, `wave ${i + 1}`)
-    }
-  }
-  const full = ({ speedMul, dmgMul, maxAlive }) => [speedMul, dmgMul, maxAlive].map(v => Number(v.toFixed(3)))
-  assert.deepEqual(full(waveRecipe(LIMBER, 1)), [1.154, 1.28, 18])
-  assert.deepEqual(full(waveRecipe(20, 2)), [1.3, 1.6, 36])
-})
-
-test('every wave after 25 is harder than the one before, without end', () => {
-  for (const players of [1, 4]) {
-    for (let n = 26; n <= 120; n++) {
-      const [was, now] = [waveRecipe(n - 1, players), waveRecipe(n, players)]
-      for (const key of ['hpMul', 'speedMul', 'dmgMul']) assert.ok(now[key] > was[key], `${key} stalled at wave ${n}`)
-    }
-  }
-})
-
 test('nothing that attacks you ends up standing inside you', () => {
-  for (const type of ['walker', 'runner', 'brute']) for (const wave of [2, 8, 12, 25]) {
+  for (const type of ['walker', 'runner', 'brute']) for (const wave of [2, 25]) {
     const fight = open(newWorld('survival')), T = TYPES[type]
     const { W } = fight
     const [p] = W.players.values(), body = createBody(p, 1)

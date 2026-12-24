@@ -58,7 +58,7 @@ export function create(W, { emit, draws, between }) {
       for (const c of [...W.crates.values()]) {
         const p = up.find(q => PICKUPS[c.kind].wants(q) && (q.x - c.x) ** 2 + (q.z - c.z) ** 2 < 1.3 * 1.3)
         if (!p) continue
-        PICKUPS[c.kind].take(p, W)
+        PICKUPS[c.kind].take(p)
         W.crates.delete(c.id)
         emit({ k: 'pickup', p: p.id, name: p.name, kind: c.kind })
       }

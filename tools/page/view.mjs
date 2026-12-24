@@ -30,7 +30,6 @@ export const camera = new THREE.PerspectiveCamera(72, 1.6, 0.04, 600)
 export let composer = null
 export const grade = null
 export const buildComposer = () => { composer = { render: nothing, setPixelRatio: nothing, setSize: nothing } }
-export const ADS_FOV = 50
 export const flash = group(), gunRig = group(), muzzle = group(), zoneGroup = group()
 export const muzzleLight = { position: new THREE.Vector3(), intensity: 0 }, torch = { intensity: 0 }
 export const puffs = { emit: nothing }

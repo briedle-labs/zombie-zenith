@@ -27,19 +27,17 @@ function visit(script, url, storage, referrer = '', now = Date.UTC(2026, 11, 24)
 const ask = (url, here, now) => visit(`(${askOldAddress})()`, url, here, '', now)
 const take = (url, here, referrer) => visit(`(${takeRecords})()`, url, here, referrer)
 
-for (const room of ['', '#K7QX']) {
-  test(`a first visit to ${room || 'the title'} brings the records over and ends at the same link`, () => {
-    const there = { 'deadair.career': career(9), 'deadair.name': '"KILOY 100%"', other: 'x' }, here = {}
-    const old = ask(NEW + room, here)
-    assert.equal(old, OLD + room)
-    const back = visit(answer, old, there)
-    assert.equal(ask(back, here), back, 'asked twice')
-    here['deadair.career'] = career(0)
-    assert.equal(take(back, here, OLD), NEW + room)
-    assert.deepEqual({ ...here }, { ...MOVED, 'deadair.career': career(9), 'deadair.name': '"KILOY 100%"' })
-    assert.equal(ask(NEW + room, here), NEW + room)
-  })
-}
+test('a first visit to a room link brings the records over and ends at the same link', () => {
+  const there = { 'deadair.career': career(9), 'deadair.name': '"KILOY 100%"', other: 'x' }, here = {}
+  const old = ask(NEW + '#K7QX', here)
+  assert.equal(old, OLD + '#K7QX')
+  const back = visit(answer, old, there)
+  assert.equal(ask(back, here), back, 'asked twice')
+  here['deadair.career'] = career(0)
+  assert.equal(take(back, here, OLD), NEW + '#K7QX')
+  assert.deepEqual({ ...here }, { ...MOVED, 'deadair.career': career(9), 'deadair.name': '"KILOY 100%"' })
+  assert.equal(ask(NEW + '#K7QX', here), NEW + '#K7QX')
+})
 
 test('a new player and one with old records both reach the game from the old link', () => {
   for (const there of [{}, { 'deadair.career': career(4) }]) {

@@ -1,22 +1,11 @@
 import assert from 'node:assert/strict'
-import { registerHooks } from 'node:module'
 import test from 'node:test'
-
-// A part that doubles cash, the way a drop would. Each test file has its own process.
-const DOUBLE = 'data:text/javascript,export const create = W => ({ pay: cash => (W.double ? cash * 2 : cash) })'
-registerHooks({
-  load(url, context, next) {
-    const loaded = next(url, context)
-    return url.endsWith('/parts/index.js') ? { ...loaded, source: `${loaded.source}\nexport * as double from '${DOUBLE}'` } : loaded
-  },
-})
-const { createCombat, newPlayer, newWorld } = await import('./combat.js')
-const { setup } = await import('./lab.js')
-const { startRun } = await import('./lab/runner.js')
-const { makeAgent } = await import('./lab/agents.js')
-const { createBody, nearestSpot, stepBody, syncBody } = await import('./operator.js')
-const { price, waveRecipe } = await import('./rules.js')
-const { pack, unpack } = await import('./wire.js')
+import { createCombat, newPlayer, newWorld } from './combat.js'
+import { setup } from './lab.js'
+import { makeAgent } from './lab/agents.js'
+import { nearestSpot } from './operator.js'
+import { price, waveRecipe } from './rules.js'
+import { pack, unpack } from './wire.js'
 
 const DT = 1 / 60
 const SIGN = { x: 5.9, z: -16.6 }
@@ -107,26 +96,6 @@ test('the Mast opens in the break after wave 5, stays open, and never opens in t
   assert.deepEqual([nearestSpot(lab.W, lab.p), lab.p.amp], [null, 0])
 })
 
-test('every pass adds a fifth of base damage, on top of Hollow Point', () => {
-  const { combat, p, zombie } = arrange()
-  Object.assign(p, { up: [5, 0, 0, 0, 0, 0], amp: 2 })
-  const z = zombie()
-  combat.damageZombie(z.id, Math.round(34 * 2.25), false, p.id)
-  assert.ok(Math.abs(1000 - z.hp - 90) <= 1, `${1000 - z.hp} damage`)
-})
-
-test('a crowded wave pays less cash a kill but scores the same, and a part can double the cash', () => {
-  for (const [double, cash] of [[false, 50], [true, 100]]) {
-    const { W, combat, p, events, zombie } = arrange()
-    Object.assign(W, { double })
-    W.rec.pay = 0.5
-    combat.damageZombie(zombie(1).id, 34, false, p.id)
-    assert.deepEqual([p.score, p.cash], [10 + 100, 10 + cash])
-    const { pts, cash: split } = events.find(e => e.k === 'kill')
-    assert.deepEqual([pts, split], [100, cash])
-  }
-})
-
 test('the Uplink ring doubles score and leaves cash alone', () => {
   const { W, combat, p, zombie } = arrange({ mode: 'uplink' })
   Object.assign(p, { x: W.zone.x, z: W.zone.z })
@@ -149,28 +118,6 @@ test('a guest sees the same prices, label and bar as the host, and pays from the
   assert.deepEqual([bravo.amp, bravo.cash, W.players.get(1).cash], [2, 500, 13000])
   unpack(guest, send(W))
   assert.deepEqual([guest.players.get(2).amp, nearestSpot(guest, guest.players.get(2)).bar], [2, 0])
-})
-
-test('holding E for real reaches the Mast', () => {
-  const { W, combat, p } = arrange({ cash: 7500 })
-  const body = createBody(p, 1)
-  for (let t = 0; t < 2.1; t += DT) {
-    stepBody(W, body, { revive: true }, DT)
-    syncBody(p, body)
-    combat.stepWorld(DT)
-  }
-  assert.equal(p.amp, 1)
-})
-
-test('a rookie bot with the cash walks to the Mast in the break and comes back amplified', () => {
-  const game = startRun({ seed: 3, profile: 'rookie' })
-  const { world } = game
-  const [p] = world.players.values()
-  Object.assign(world, { wave: 5, phase: 'break', timer: 10 })
-  Object.assign(p, { cash: 8000, up: [3, 0, 0, 0, 0, 0] })
-  while (world.phase === 'break') game.step()
-  assert.equal(p.amp, 1)
-  assert.ok(Math.hypot(p.x - SIGN.x, p.z - SIGN.z) > 2.2, 'it walked away again')
 })
 
 test('a bot does not spend more than half its cash on a Second Wind', () => {

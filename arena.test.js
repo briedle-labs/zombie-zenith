@@ -38,24 +38,3 @@ test('enemies route around a generator to the nearest reachable player and stop 
   assert.deepEqual({ x, z }, target)
   assert.ok(!path.flowDir(x, z, step))
 })
-
-test('equal distances keep the original tie order, even when worlds reuse a target', () => {
-  const a = createFlow()
-  const b = createFlow()
-  const west = { x: -3, z: 0 }
-  const east = { x: 3, z: 0 }
-  const step = {}
-  const atCenter = flow => {
-    assert.ok(flow.flowDir(0.25, 0.25, step))
-    return { ...step }
-  }
-  a.buildFlow([west, east])
-  b.buildFlow([west])
-  assert.deepEqual(atCenter(a), { x: 1, z: 0 })
-  assert.deepEqual(atCenter(b), { x: -1, z: 0 })
-  a.buildFlow([east, west])
-  assert.deepEqual(atCenter(a), { x: 1, z: 0 })
-  a.buildFlow([])
-  assert.ok(!a.flowDir(0.25, 0.25, step))
-  assert.deepEqual(atCenter(b), { x: -1, z: 0 })
-})

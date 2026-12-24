@@ -5,7 +5,7 @@
 - **R2 Shared reward:** in `drive room` both screens show the same code, two operators and the teammate. After SIERRA's kill BRAVO has half the kill reward and zero kills. Both cash balances together equal SIERRA's score.
 - **R3 End the room:** in `drive room` BRAVO sees **The host closed the room** and returns to a title with a co-op best wave and no solo record.
 - **R4 Invite link:** `drive invite` serves the build locally, copies the link and opens it as BRAVO. The link names the room. A phone sees **Play this one on a computer** and no play buttons. After the room closes, the same link says there is no room with that code.
-- **R4 Published copy:** after `npm run share`, `drive invite --url https://zombie-zenith.pages.dev/`.
+- **R4 Published copy:** only after `npm run share`, `drive invite --url https://zombie-zenith.pages.dev/` with the plain driver. It opens a room on the live site.
 
 A copy opened from a file has no **Copy invite link** button. An offline host can offer solo play. Only a real code and both peers in the same run count. Esc opens a menu while the co-op wave keeps running.
 
