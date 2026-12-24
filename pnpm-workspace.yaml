@@ -1,0 +1,4 @@
+allowBuilds:
+  esbuild: true
+# pack.mjs reads fonts and licenses at node_modules/<package>.
+nodeLinker: hoisted

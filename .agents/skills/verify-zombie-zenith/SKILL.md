@@ -10,7 +10,7 @@ description: "Use before reporting a change to Zombie Zenith as done, or to driv
 Needs Windows or a Linux cloud worker, desktop Chrome, Node.js with npm (24 for simulations and `drive watch`) and uv. From the root of a disposable checkout, build the [single-file game](../../../README.md).
 
 ```sh
-npm ci
+npx -y pnpm@11.20.0 install --frozen-lockfile
 npm run build
 uv run --script tools/control-zombie-zenith.py doctor
 ```

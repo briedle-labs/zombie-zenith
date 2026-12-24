@@ -3,6 +3,7 @@
   "version": "0.7.1",
   "private": true,
   "type": "module",
+  "packageManager": "pnpm@11.20.0",
   "scripts": {
     "build": "node pack.mjs",
     "test": "node --test",

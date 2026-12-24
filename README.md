@@ -135,7 +135,7 @@ The first five work on every gun you carry.
 Run these commands in the repository with Node.js and npm installed.
 
 ```sh
-npm ci
+npx -y pnpm@11.20.0 install --frozen-lockfile
 npm test
 npm run build
 ```

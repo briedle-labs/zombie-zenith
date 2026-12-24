@@ -1,0 +1,201 @@
+load("@aspect_rules_js//js:defs.bzl", "js_library")
+load("@npm_zombie_zenith//:defs.bzl", "npm_link_all_packages")
+load("//bazel:js.bzl", "NODE_TESTS", "node_test")
+
+# One package for the whole game. Every file is plain JavaScript, which Gazelle skips by default.
+# gazelle:js enabled
+# gazelle:generation_mode update_only
+# gazelle:js_pnpm_lockfile pnpm-lock.yaml
+# The tests join by glob below. No test runs the other three.
+# gazelle:exclude **/*.test.js
+# gazelle:exclude pack.mjs
+# gazelle:exclude tools/hear-zombie-zenith.js
+# gazelle:exclude tools/look-stage.js
+# golden.js and tab.mjs ask where the project's folder is.
+# gazelle:js_ignore_imports ..
+# gazelle:js_ignore_imports ../../
+
+# What draws, sounds or connects needs npm packages. The rules and the bots need none.
+# gazelle:js_files **/*.{js,mjs}
+# gazelle:js_files page {career-ui,game,net,recordings,sound}.js
+# gazelle:js_files page {art,screen,view}/*.js
+# gazelle:js_files page lab/{controls,scorecard}.js
+# gazelle:js_files page tools/page/*.mjs
+# Tests of the rules play fights with the bots, and never touch the rest of the Lab.
+# gazelle:js_files lab lab/{balance,batch,cli,example,golden,jobs,pool,room,search,worker}.{js,mjs}
+
+_LAB_TESTS = glob(
+    ["lab/" + name for name in NODE_TESTS],
+    allow_empty = True,
+)
+
+_PAGE_TESTS = glob(
+    ["screen/" + name for name in NODE_TESTS],
+    allow_empty = True,
+) + [
+    "cover.test.js",
+    "rooms.test.js",
+]
+
+node_test(
+    name = "lab_tests",
+    srcs = _LAB_TESTS,
+    data = [
+        "package.json",
+        ":lab",
+    ],
+)
+
+node_test(
+    name = "page_tests",
+    srcs = _PAGE_TESTS,
+    data = [
+        "package.json",
+        ":page",
+    ],
+)
+
+# Every other test file, new ones included.
+node_test(
+    name = "rules_tests",
+    srcs = glob(
+        NODE_TESTS,
+        allow_empty = True,
+        exclude = _LAB_TESTS + _PAGE_TESTS,
+    ),
+    data = [
+        "moved/index.html",
+        "package.json",
+        ":zombie-zenith",
+    ] + glob(["sounds/*.mp3"]),
+)
+
+npm_link_all_packages(name = "node_modules")
+
+js_library(
+    name = "zombie-zenith",
+    srcs = [
+        "arena.js",
+        "broadcast.js",
+        "career.js",
+        "coach.js",
+        "combat.js",
+        "cover.js",
+        "debrief.js",
+        "ears.js",
+        "feature-sounds.js",
+        "gun-sounds.js",
+        "hearing.js",
+        "invite.js",
+        "joining.js",
+        "lab.js",
+        "lab/agents.js",
+        "lab/result.js",
+        "lab/runner.js",
+        "leaper.js",
+        "moved.js",
+        "operator.js",
+        "parts/again.js",
+        "parts/drops.js",
+        "parts/index.js",
+        "parts/lockers.js",
+        "parts/mast.js",
+        "parts/supplies.js",
+        "parts/tide.js",
+        "parts/uplink.js",
+        "rules.js",
+        "seat.js",
+        "tools/share.mjs",
+        "wire.js",
+    ],
+)
+
+js_library(
+    name = "page",
+    srcs = [
+        "art/backdrop.js",
+        "art/body.js",
+        "art/gun.js",
+        "art/kit.js",
+        "art/station.js",
+        "art/survivor.js",
+        "art/world.js",
+        "art/zombie.js",
+        "career-ui.js",
+        "game.js",
+        "lab/controls.js",
+        "lab/scorecard.js",
+        "net.js",
+        "recordings.js",
+        "screen/clear.js",
+        "screen/controls.js",
+        "screen/drops.js",
+        "screen/index.js",
+        "screen/lockers.js",
+        "screen/mast.js",
+        "screen/pack.js",
+        "screen/results.js",
+        "sound.js",
+        "sounds/breath.mp3",
+        "sounds/brute-1.mp3",
+        "sounds/brute-2.mp3",
+        "sounds/choke-1.mp3",
+        "sounds/choke-2.mp3",
+        "sounds/flesh.mp3",
+        "sounds/long-crack.mp3",
+        "sounds/pump-back.mp3",
+        "sounds/pump-home.mp3",
+        "sounds/rifle-bolt.mp3",
+        "sounds/rifle-crack.mp3",
+        "sounds/runner-1.mp3",
+        "sounds/runner-2.mp3",
+        "sounds/runner-3.mp3",
+        "sounds/runner-4.mp3",
+        "sounds/runner-5.mp3",
+        "sounds/shell.mp3",
+        "sounds/shotgun.mp3",
+        "sounds/snow.mp3",
+        "sounds/walker-1.mp3",
+        "sounds/walker-2.mp3",
+        "sounds/walker-3.mp3",
+        "sounds/walker-4.mp3",
+        "sounds/walker-5.mp3",
+        "sounds/walker-6.mp3",
+        "sounds/walker-7.mp3",
+        "tools/page/dom.mjs",
+        "tools/page/peer.mjs",
+        "tools/page/player.mjs",
+        "tools/page/tab.mjs",
+        "tools/page/view.mjs",
+        "view/fx.js",
+        "view/gun.js",
+        "view/horde.js",
+        "view/post.js",
+        "view/ragdoll.js",
+        "view/stage.js",
+    ],
+    deps = [
+        ":lab",
+        ":node_modules/esbuild",
+        ":node_modules/peerjs",
+        ":node_modules/three",
+        ":zombie-zenith",
+    ],
+)
+
+js_library(
+    name = "lab",
+    srcs = [
+        "lab/balance.js",
+        "lab/batch.js",
+        "lab/cli.js",
+        "lab/example.mjs",
+        "lab/golden.js",
+        "lab/jobs.js",
+        "lab/pool.js",
+        "lab/room.js",
+        "lab/search.js",
+        "lab/worker.js",
+    ],
+    deps = [":zombie-zenith"],
+)

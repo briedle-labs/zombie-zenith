@@ -1647,13 +1647,14 @@ def main() -> int:
                 ROOT / "lab/controls.html",
                 ROOT / "lab/controls.css",
                 *(ROOT / "screen").glob("*.css"),
-                *ROOT.glob("package*.json"),
+                ROOT / "package.json",
+                *ROOT.glob("pnpm-*.yaml"),
                 ROOT / "pack.mjs",
                 ROOT / "index.html",
             ]
             require(
                 game.is_file() and all(f.stat().st_mtime_ns <= game.stat().st_mtime_ns for f in inputs),
-                "Missing or stale Zombie Zenith.html. Run npm ci and npm run build.",
+                "Missing or stale Zombie Zenith.html. Install and build it as README.md says.",
             )
         digest = hashlib.sha256(game.read_bytes()).hexdigest()
         proof.log(f"{game} SHA256 {digest}")
