@@ -1051,7 +1051,7 @@ export function buildPerimeterFenceAndFloodlights(scene, parts) {
     pushBevelBox(concrete, 0.8, 0.7, 0.8, 0.08, 0x7a7b86, x, 0.3, z);
     pushCyl(steel, 0.09, 0.15, 8.2, 10, 0x474e5c, x, 4.4, z);
     pushBox(paint, 0.34, 0.5, 0.2, 0xd9952b, x + Math.sin(yaw) * 0.18, 1.7, z + Math.cos(yaw) * 0.18, 0, yaw, 0);
-    parts.steel.push({ geo: new THREE.BoxGeometry(1.45, 0.12, 0.14), color: 0x3a404d, matrix: composeMat(x, 8.55, z, 0, yaw, 0) });
+    pushBox(steel, 1.45, 0.12, 0.14, 0x3a404d, x, 8.55, z, 0, yaw, 0);
     for (const off of [-0.45, 0.45]) {
       const hx = x + Math.cos(yaw) * off + Math.sin(yaw) * 0.18;
       const hz = z - Math.sin(yaw) * off + Math.cos(yaw) * 0.18;
@@ -1154,7 +1154,7 @@ export function buildArenaCover(scene, parts) {
       v.z *= 1 - ux * ux * 0.18;
       v.y += Math.sin(ux * 7 + x) * 0.008;
     },
-    null, 0, ry, 0
+    0, ry, 0
   );
   const crate = (x, y, z, w, h, d, main, frame) => {
     pushBox(wood, w - 0.08, h - 0.06, d - 0.08, main, x, y, z);
@@ -1267,7 +1267,7 @@ export function buildArenaCover(scene, parts) {
         pushCyl(steel, 0.54, 0.54, 0.09, 26, 0x3a404c, tx, 0.84, tz + dz, QUARTER, 0, 0);
       }
       pushCyl(paint, 0.52, 0.52, 1.5, 26, 0xa9afba, tx, 0.84, tz, QUARTER, 0, 0);
-      for (const s of [-1, 1]) pushSculptedSphere(paint, 0.52, 0.52, 0.26, 20, 10, 0x9ca3af, tx, 0.84, tz + s * 0.75, null, null);
+      for (const s of [-1, 1]) pushSculptedSphere(paint, 0.52, 0.52, 0.26, 20, 10, 0x9ca3af, tx, 0.84, tz + s * 0.75);
       pushCyl(paint, 0.53, 0.53, 0.26, 26, 0xc23f2f, tx, 0.84, tz + 0.03, QUARTER, 0, 0);
       pushCyl(steel, 0.14, 0.14, 0.05, 14, 0x5a6170, tx, 1.35, tz - 0.3);
       pushCyl(steel, 0.05, 0.05, 0.1, 10, 0xc2a03a, tx, 1.35, tz + 0.32);

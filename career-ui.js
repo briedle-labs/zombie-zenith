@@ -90,7 +90,6 @@ export function mountFriendsBoard({ career, settings, setSharing, save, saved })
     if (!dialog.open) return
     const players = [{ ...career.me, name: settings.name }, ...career.friends].map(p => ({ ...p, ...progress(p) }))
     $('friendsCount').textContent = `${players.length} ${players.length === 1 ? 'PLAYER' : 'PLAYERS'}`
-    $('friendsSub').textContent = 'Best wave across all modes. Select a column to sort.'
     $('myLevel').textContent = two(level)
     $('myCallsign').textContent = settings.name
     $('myLevelProgress').textContent = `${num(need - into)} XP TO LEVEL ${level + 1}`
@@ -99,7 +98,6 @@ export function mountFriendsBoard({ career, settings, setSharing, save, saved })
     $('myCareerNote').textContent = `${num(xp)} XP TOTAL · 10 PER KILL · 50 PER CLEAR · 100 PER RESCUE`
     renderRows(players)
     $('friendsEmpty').hidden = players.length > 1
-    $('friendsEmpty').textContent = 'To add friends, turn on Share my stats in a co-op room. The host and at least one guest need to opt in and play together.'
     const selected = picker.value
     picker.replaceChildren()
     for (const run of career.squads) {

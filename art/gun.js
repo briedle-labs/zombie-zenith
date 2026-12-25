@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createRng } from '../rules.js';
-import { makeCanvas, composeMat, mergeAndDisposeParts, pushCyl, pushLimb, pushSculptedSphere } from './kit.js';
+import { along, makeCanvas, composeMat, mergeAndDisposeParts, pushCyl, pushLimb, pushSculptedSphere } from './kit.js';
 
 const WEAR = 1.9;
 
@@ -56,9 +56,9 @@ function pushTube(list, points, z0, z1, bevel, color, holes = []) {
   list.push({ geo, color, matrix: composeMat(0, 0, (z0 + z1) * 0.5) });
 }
 
-/** Facet everything pushed since `from`, to match the low-poly world. */
-function facet(list, from = 0) {
-  for (let i = from; i < list.length; i++) {
+/** Facet every part, to match the low-poly world. */
+function facet(list) {
+  for (let i = 0; i < list.length; i++) {
     const flat = list[i].geo.toNonIndexed();
     flat.computeVertexNormals();
     list[i].geo.dispose();
@@ -68,8 +68,7 @@ function facet(list, from = 0) {
 
 const FOLDS = [1, 1.08, 0.96, 1.03, 1.1, 0.95, 1.04, 1.09, 0.97, 1.05, 0.98, 1.06];
 function pushSleeve(list, a, b, rA, rB, color) {
-  const dir = new THREE.Vector3().subVectors(b, a);
-  const len = dir.length();
+  const { len, matrix } = along(a, b);
   const profile = FOLDS.map((fold, i) => {
     const t = i / (FOLDS.length - 1);
     return new THREE.Vector2((rA + (rB - rA) * t) * fold, len * (t - 0.5));
@@ -81,9 +80,7 @@ function pushSleeve(list, a, b, rA, rB, color) {
     const crease = 1 + 0.045 * Math.sin(turn * 3 + pos.getY(i) * 46);
     pos.setXYZ(i, pos.getX(i) * crease, pos.getY(i) + 0.006 * Math.sin(turn * 2 + pos.getY(i) * 30), pos.getZ(i) * crease);
   }
-  const turn = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
-  const mid = new THREE.Vector3().addVectors(a, b).multiplyScalar(0.5);
-  list.push({ geo, color, matrix: new THREE.Matrix4().compose(mid, turn, new THREE.Vector3(1, 1, 1)) });
+  list.push({ geo, color, matrix });
 }
 
 /** What `grain` means in a finish. */
@@ -288,7 +285,7 @@ function pushTorch({ steel, bright, rubber, glow }) {
 function buildRightHand() {
   const cloth = [];
   const palm = new THREE.Vector3(0.010, -0.074, 0.098), wrist = new THREE.Vector3(0.040, -0.118, 0.150);
-  pushSculptedSphere(cloth, 0.032, 0.040, 0.034, 8, 6, GLOVE, 0.012, -0.070, 0.098, null, null, -0.25, 0, -0.1);
+  pushSculptedSphere(cloth, 0.032, 0.040, 0.034, 8, 6, GLOVE, 0.012, -0.070, 0.098, null, -0.25, 0, -0.1);
   pushLimb(cloth, new THREE.Vector3(0.026, -0.046, 0.074), new THREE.Vector3(0.026, -0.042, 0.030), 0.0105, 0.0092, 7, GLOVE, true, true);
   pushLimb(cloth, new THREE.Vector3(0.026, -0.042, 0.030), new THREE.Vector3(0.006, -0.050, 0.008), 0.0090, 0.0078, 7, GLOVE_PAD, false, true);
   for (let f = 0; f < 3; f++) {
@@ -382,8 +379,8 @@ function buildMagazine(long = 1) {
 function buildLeftArm() {
   const cloth = [], hard = [], trim = [], glow = [];
   // Palm under the guard, thumb along the near side, fingers curling up the far side
-  pushSculptedSphere(cloth, 0.036, 0.021, 0.047, 9, 7, GLOVE, -0.006, -0.040, -0.232, null, null, 0.1, 0.12, 0.15);
-  pushSculptedSphere(cloth, 0.019, 0.025, 0.036, 8, 6, GLOVE, -0.032, -0.024, -0.212, null, null, 0.3, 0.1, 0.2);
+  pushSculptedSphere(cloth, 0.036, 0.021, 0.047, 9, 7, GLOVE, -0.006, -0.040, -0.232, null, 0.1, 0.12, 0.15);
+  pushSculptedSphere(cloth, 0.019, 0.025, 0.036, 8, 6, GLOVE, -0.032, -0.024, -0.212, null, 0.3, 0.1, 0.2);
   pushLimb(cloth, new THREE.Vector3(-0.036, -0.014, -0.222), new THREE.Vector3(-0.038, 0.010, -0.252), 0.0125, 0.0112, 7, GLOVE, true, true);
   pushLimb(cloth, new THREE.Vector3(-0.038, 0.010, -0.252), new THREE.Vector3(-0.033, 0.022, -0.283), 0.0108, 0.0092, 7, GLOVE_PAD, false, true);
   for (let f = 0; f < 4; f++) {
@@ -444,7 +441,7 @@ function buildSightGlass(shape, y, z, hairs = 0) {
 
 
 /** A closed ring of `n` sides around the sight line at height `y`, as pushTube wants it. */
-const circle = (r, y, n = 14) => Array.from({ length: n }, (_, i) => [Math.cos(((i + 0.5) * Math.PI * 2) / n) * r, y + Math.sin(((i + 0.5) * Math.PI * 2) / n) * r]);
+const circle = (r, y, n) => Array.from({ length: n }, (_, i) => [Math.cos(((i + 0.5) * Math.PI * 2) / n) * r, y + Math.sin(((i + 0.5) * Math.PI * 2) / n) * r]);
 
 function buildCarbine() {
   const magazine = buildMagazine();

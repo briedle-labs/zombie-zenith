@@ -7,7 +7,6 @@ import { Ragdoll } from './ragdoll.js'
 import { camera, rand, renderer, scene } from './stage.js'
 
 const _a = new THREE.Vector3()
-const _d = new THREE.Vector3()
 const _run = new THREE.Vector3()
 // Zombies whose killing shot hit the head.
 export const headKills = new Set()
@@ -146,7 +145,7 @@ export function updateHorde(W, dt, groan) {
     v.shadow.position.y = 0.015 - Math.max(0, sunk)
     if (!v.groaned && z.st === 'rise') {
       v.groaned = true
-      groan(z, T)
+      groan(z)
     }
   }
   for (const [id, v] of zViews) {
@@ -197,8 +196,7 @@ function startDying(v, id) {
   blow.multiplyScalar((head ? 2.1 : 2.7) * heft)
   blow.y = Math.max(0, blow.y * 0.4) + 0.3
   inward(v, _run, v.vx, 0, v.vz)
-  _d.copy(v.at)
-  v.doll.start(rig, _run.multiplyScalar(0.85), blow, _d, -root.position.y / s, v.type === 'brute' ? 1.6 : 1)
+  v.doll.start(rig, _run.multiplyScalar(0.85), blow, v.at, -root.position.y / s, v.type === 'brute' ? 1.6 : 1)
   if (head) {
     _a.copy(rig.p[J.head])
     _a.y += 0.09

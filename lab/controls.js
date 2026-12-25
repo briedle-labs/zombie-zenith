@@ -27,7 +27,7 @@ function sameGameplay(a, b) {
 }
 
 function activeSides(rec) {
-  return Array.isArray(rec.sides) && rec.sides.length ? rec.sides : [0, 1, 2, 3]
+  return rec.sides ?? [0, 1, 2, 3]
 }
 
 function formatSides(sides) {
@@ -138,7 +138,7 @@ function renderSwarm(layer, walkers, runners, brutes, sides, seed) {
   }
 }
 
-export function mountLab({ onSolo, onHost, onApply, onWatch } = {}) {
+export function mountLab({ onSolo, onHost, onApply, onWatch }) {
   const dialog = $('labDialog')
   if (!dialog) throw new Error('Missing #labDialog')
 
@@ -295,7 +295,7 @@ export function mountLab({ onSolo, onHost, onApply, onWatch } = {}) {
     clearInvalid()
     state.error = message || 'Invalid setup value'
     state.notice = ''
-    state.errorFields = fields.filter(Boolean)
+    state.errorFields = fields
     for (const field of state.errorFields) field.setAttribute('aria-invalid', 'true')
     renderFeedback()
   }
@@ -471,39 +471,26 @@ export function mountLab({ onSolo, onHost, onApply, onWatch } = {}) {
 
   function tryLaunch(callback, ...extra) {
     if (state.codeDirty && !applyCode(el.code.value)) {
-      if (typeof el.code.focus === 'function') el.code.focus()
+      el.code.focus()
       return
     }
     if (state.error) {
       renderFeedback()
-      const focusTarget = state.errorFields[0]
-      if (focusTarget && typeof focusTarget.focus === 'function') focusTarget.focus()
-      return
-    }
-    let out
-    try {
-      out = setup(state.draft)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      state.errorFields[0]?.focus()
       return
     }
     shouldRestoreFocus = false
     clearCopyTimer()
     if (dialog.open) dialog.close()
-    if (typeof callback === 'function') callback(out, ...extra)
+    callback(setup(state.draft), ...extra)
   }
 
   function requestClose() {
-    shouldRestoreFocus = true
     if (dialog.open) dialog.close()
   }
 
   el.close.addEventListener('click', requestClose)
   el.cancel.addEventListener('click', requestClose)
-
-  dialog.addEventListener('cancel', () => {
-    shouldRestoreFocus = true
-  })
 
   dialog.addEventListener('mousedown', e => {
     backdropDown = e.target === dialog
@@ -521,9 +508,7 @@ export function mountLab({ onSolo, onHost, onApply, onWatch } = {}) {
     if (target && target.isConnected && typeof target.focus === 'function') target.focus()
   })
 
-  el.code.addEventListener('focus', () => {
-    if (typeof el.code.select === 'function') el.code.select()
-  })
+  el.code.addEventListener('focus', () => el.code.select())
   el.code.addEventListener('input', () => {
     state.codeDirty = true
   })
@@ -544,8 +529,7 @@ export function mountLab({ onSolo, onHost, onApply, onWatch } = {}) {
   el.copy.addEventListener('click', async () => {
     if (state.error && !state.codeDirty) {
       renderFeedback()
-      const focusTarget = state.errorFields[0]
-      if (focusTarget && typeof focusTarget.focus === 'function') focusTarget.focus()
+      state.errorFields[0]?.focus()
       return
     }
     const code = encodeSetup(state.draft)
@@ -554,13 +538,12 @@ export function mountLab({ onSolo, onHost, onApply, onWatch } = {}) {
     clearInvalid()
     clearCopyTimer()
     try {
-      if (!navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') throw new Error('no clipboard')
       await navigator.clipboard.writeText(code)
       el.copy.textContent = 'COPIED'
       state.notice = 'Code copied'
     } catch {
       el.code.focus()
-      if (typeof el.code.select === 'function') el.code.select()
+      el.code.select()
       el.copy.textContent = 'CTRL+C'
       state.notice = 'Code selected. Press Ctrl+C to copy.'
     }
@@ -705,15 +688,7 @@ export function mountLab({ onSolo, onHost, onApply, onWatch } = {}) {
     state.codeDirty = false
     state.room = Boolean(room)
     state.players = clampPlayers(players)
-    let normalized
-    try {
-      normalized = setup(initial || {})
-    } catch (err) {
-      normalized = setup()
-      state.error = err instanceof Error ? err.message : String(err)
-    }
-    state.draft = normalized
-    state.baseline = normalized
+    state.draft = state.baseline = setup(initial)
     el.mixDrawer.open = false
     el.gearDrawer.open = false
     render(true)
@@ -723,7 +698,7 @@ export function mountLab({ onSolo, onHost, onApply, onWatch } = {}) {
       shouldRestoreFocus = true
       dialog.showModal()
     }
-    if (typeof el.close.focus === 'function') el.close.focus()
+    el.close.focus()
   }
 
   function close() {

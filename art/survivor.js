@@ -223,9 +223,9 @@ function squadCache() {
   });
   const lit = (r, color) => { const parts = []; pushSphere(parts, r, 8, 6, color); return mergeAndDisposeParts(parts); };
   const burst = [];
-  pushSculptedSphere(burst, 0.14, 0.032, 0.032, 8, 6, 0xffe48a, 0, 0, 0, null, null);
-  pushSculptedSphere(burst, 0.032, 0.14, 0.032, 8, 6, 0xffe48a, 0, 0, 0, null, null);
-  pushSculptedSphere(burst, 0.042, 0.042, 0.18, 8, 6, 0xffaa42, 0, 0, 0.06, null, null);
+  pushSculptedSphere(burst, 0.14, 0.032, 0.032, 8, 6, 0xffe48a, 0, 0, 0);
+  pushSculptedSphere(burst, 0.032, 0.14, 0.032, 8, 6, 0xffe48a, 0, 0, 0);
+  pushSculptedSphere(burst, 0.042, 0.042, 0.18, 8, 6, 0xffaa42, 0, 0, 0.06);
   _cache = {
     glow, flash,
     beacon: lit(0.02, 0xffffff),

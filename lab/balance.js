@@ -130,9 +130,8 @@ export function fallsCircling(wave, seed) {
 export async function judge(names = Object.keys(ROWS), { jobs = 1, runs = Infinity } = {}) {
   const need = Object.keys(SETS).filter(set => names.some(name => ROWS[name].sets.includes(set)))
   const tasks = need.flatMap(set => {
-    const { runs: all, players, ...task } = SETS[set]
-    const squad = players ?? (Array.isArray(task.profile) ? task.profile.length : 1)
-    return Array.from({ length: Math.min(all, runs) }, (_, i) => ({ set, task: { waves: 50, ...task, players: squad, seed: SEED + i } }))
+    const { runs: all, ...task } = SETS[set]
+    return Array.from({ length: Math.min(all, runs) }, (_, i) => ({ set, task: { waves: 50, ...task, seed: SEED + i } }))
   })
   const results = await playRuns(tasks.map(t => t.task), { jobs })
   const played = set => results.filter((_, i) => tasks[i].set === set)

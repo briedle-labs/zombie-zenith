@@ -66,7 +66,7 @@ export function createCombat(W, { emit = () => {}, ghosts = new Map(), seed = W.
     p.cash += n
     p.score += n
   }
-  const parts = Object.entries(PARTS).filter(([name]) => !without.includes(name)).map(([, part]) => part.create(W, { emit, draws, earn, reinforce, between, pick, killZombie, hurtPlayer, standUp }))
+  const parts = Object.entries(PARTS).filter(([name]) => !without.includes(name)).map(([, part]) => part.create(W, { emit, draws, earn, reinforce, between, pick, standUp }))
   const each = (hook, ...args) => { for (const part of parts) part[hook]?.(...args) }
   const through = (hook, value, ...args) => parts.reduce((v, part) => part[hook]?.(v, ...args) ?? v, value)
   const leapers = createLeapers(W, { emit, hurtPlayer })

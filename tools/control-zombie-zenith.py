@@ -1642,7 +1642,7 @@ def main() -> int:
                     for folder in (ROOT, ROOT / "art", ROOT / "view", ROOT / "lab", ROOT / "parts", ROOT / "screen")
                     for path in folder.glob("*.js")
                     if not path.name.endswith(".test.js")
-                    and path.name not in {"cli.js", "batch.js", "jobs.js", "worker.js", "pool.js", "search.js", "golden.js"}
+                    and path.name not in {"cli.js", "balance.js", "batch.js", "jobs.js", "worker.js", "pool.js", "search.js", "golden.js"}
                 ),
                 ROOT / "lab/controls.html",
                 ROOT / "lab/controls.css",

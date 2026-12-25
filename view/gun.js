@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { SWAP, WEAPONS, clamp, damp } from '../rules.js'
+import { SUN_DIR } from '../art/backdrop.js'
 import { makeGun } from '../art/gun.js'
 import { NOISE, ambient, makeDebris, smoke } from './fx.js'
 import { camera, rand, renderer, scene } from './stage.js'
@@ -37,13 +38,13 @@ function show(kind) {
 gunMat.envMap = (() => {
   const W = 128, H = 64
   const data = new Uint16Array(W * H * 4)
-  const at = new THREE.Vector3(), sun = new THREE.Vector3(0.365, 0.289, -0.914).normalize()
+  const at = new THREE.Vector3()
   const ground = new THREE.Color(0x2a2233), low = new THREE.Color(0xff9a5c), high = new THREE.Color(0x4a4f8c), c = new THREE.Color()
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
       const lat = ((y + 0.5) / H - 0.5) * Math.PI, lon = ((x + 0.5) / W - 0.5) * Math.PI * 2
       at.set(Math.cos(lat) * Math.cos(lon), Math.sin(lat), Math.cos(lat) * Math.sin(lon))
-      const facing = Math.max(0, at.dot(sun))
+      const facing = Math.max(0, at.dot(SUN_DIR))
       if (at.y < 0) c.copy(ground).multiplyScalar(1 + at.y * 0.6)
       else c.copy(low).lerp(high, Math.min(1, at.y * 2.4 + (1 - facing) * 0.35)).multiplyScalar(0.8 + 0.7 * facing + 3.5 * facing ** 60)
       const k = (y * W + x) * 4

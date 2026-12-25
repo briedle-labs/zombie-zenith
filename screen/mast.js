@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { mergeAndDisposeParts, pushBevelBox, pushBox, pushCyl } from '../art/kit.js'
+import { lampFace, mergeAndDisposeParts, pushBevelBox, pushBox, pushCyl } from '../art/kit.js'
 import { MAST, amplifyCost, level, mastLive } from '../parts/mast.js'
 import { damp } from '../rules.js'
 import { scene } from '../view/stage.js'
@@ -22,42 +22,26 @@ export const sounds = SOUNDS
 const AMBER = '#ffb347'
 
 /** A tuning dial, drawn as light on black so one colour can dim all of it. */
-function dialFace() {
-  const c = document.createElement('canvas')
-  c.width = 512
-  c.height = 384
-  const tex = new THREE.CanvasTexture(c)
-  tex.colorSpace = THREE.SRGBColorSpace
-  tex.anisotropy = 8
-  const ctx = c.getContext('2d'), font = '800 74px "Barlow Condensed"'
-  const draw = () => {
-    ctx.fillStyle = '#1a100a'
-    ctx.fillRect(0, 0, 512, 384)
-    for (const [r, shade] of [[226, '#4a240c'], [170, '#6b3710'], [105, '#8f4c14']]) {
-      ctx.fillStyle = shade
-      ctx.beginPath()
-      ctx.arc(256, 262, r, Math.PI, 0)
-      ctx.fill()
-    }
-    ctx.strokeStyle = ctx.fillStyle = AMBER
-    for (let i = 0; i <= 20; i++) {
-      const a = Math.PI * (1.12 + 0.76 * (i / 20)), long = i % 5 ? 20 : 44
-      ctx.strokeStyle = i > 15 ? '#ff5a2c' : AMBER
-      ctx.lineWidth = i % 5 ? 5 : 10
-      ctx.beginPath()
-      ctx.moveTo(256 + Math.cos(a) * 214, 262 + Math.sin(a) * 214)
-      ctx.lineTo(256 + Math.cos(a) * (214 - long), 262 + Math.sin(a) * (214 - long))
-      ctx.stroke()
-    }
-    ctx.font = font + ', sans-serif'
-    ctx.textAlign = 'center'
-    ctx.fillText('AMPLIFY', 256, 358)
-    tex.needsUpdate = true
+const dialFace = () => lampFace(384, ctx => {
+  ctx.fillStyle = '#1a100a'
+  ctx.fillRect(0, 0, 512, 384)
+  for (const [r, shade] of [[226, '#4a240c'], [170, '#6b3710'], [105, '#8f4c14']]) {
+    ctx.fillStyle = shade
+    ctx.beginPath()
+    ctx.arc(256, 262, r, Math.PI, 0)
+    ctx.fill()
   }
-  draw()
-  document.fonts.load(font).then(draw, () => {})
-  return tex
-}
+  ctx.strokeStyle = ctx.fillStyle = AMBER
+  for (let i = 0; i <= 20; i++) {
+    const a = Math.PI * (1.12 + 0.76 * (i / 20)), long = i % 5 ? 20 : 44
+    ctx.strokeStyle = i > 15 ? '#ff5a2c' : AMBER
+    ctx.lineWidth = i % 5 ? 5 : 10
+    ctx.beginPath()
+    ctx.moveTo(256 + Math.cos(a) * 214, 262 + Math.sin(a) * 214)
+    ctx.lineTo(256 + Math.cos(a) * (214 - long), 262 + Math.sin(a) * (214 - long))
+    ctx.stroke()
+  }
+}, 'AMPLIFY', 74, 358)
 
 /** The cabinet that sells it: dead until wave 5 is clear, on standby after that, and bright once you can pay. */
 const cabinet = (() => {

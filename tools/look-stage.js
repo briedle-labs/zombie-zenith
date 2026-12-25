@@ -2,6 +2,7 @@
 // can reach anything there. It is never part of the game people play.
 
 import { arm as handOver } from './operator.js'
+import { TYPES } from './rules.js'
 
 const DUSK = 0, NIGHT = 1
 const LIGHT = { dusk: DUSK, night: NIGHT }
@@ -49,7 +50,7 @@ const dead = (type, x, z, fx, fz, more = {}) => ({ type, x, z, face: Math.atan2(
  */
 async function pose({
   at = view(0, 9, 0, 0), light = DUSK, wave = 6, phase = 'wave', zombies = [], friends = [], set = noop, hold = noop, aim = false, gun = 0,
-  hint = false, frames = 24, dt = 0.03, finish = noop, final = 0.016, news = false, mode = 'survival',
+  hint = false, frames = 24, finish = noop, final = 0.016, news = false, mode = 'survival',
 }) {
   takeOver()
   toTitle()
@@ -87,8 +88,7 @@ async function pose({
   aimDown = aim
   const still = left => {
     Object.assign(me, at, { vx: 0, vz: 0 })
-    if (hint) ui.deployed = true
-    else ui.deployed = false
+    ui.deployed = hint
     darkness = light
     for (const e of W.zombies.values()) {
       const z = zombies[e.id - 1]
@@ -97,7 +97,7 @@ async function pose({
     }
     hold(rec, left)
   }
-  settle(frames, dt, still)
+  settle(frames, 0.03, still)
   if (!news) {
     // Jumping into the middle of a run sets off every announcement at once.
     banners.length = bannerFree = 0
@@ -149,7 +149,7 @@ for (const [name, light] of Object.entries(LIGHT)) {
   if (!light) PICTURES.signs['sign-both-unlit-far'] = () => pose({ ...far, wave: 1 })
   PICTURES.signs[`sign-both-lit-far-${name}`] = () => pose({ ...far, news: true, wave: light ? 6 : 1, phase: 'break', frames: 50, set: rec => { rec.cash = 2400 } })
 
-  const drop = (kind, id, x, z, t = 17) => W.drops.set(id, { id, kind, x, z, t })
+  const drop = (kind, id, x, z) => W.drops.set(id, { id, kind, x, z, t: 17 })
   const DROP_KINDS = ['mic', 'prime', 'oc', 'air', 'call']
   for (const kind of DROP_KINDS) {
     PICTURES.drops[`drop-${kind}-near-${name}`] = () => pose({ at: view(0, 5, 0, 2, 0.75), light, set: () => drop(kind, 1, 0, 2) })
@@ -264,14 +264,14 @@ for (const [name, light] of Object.entries(LIGHT)) {
 }
 
 const HEAVY = { score: 148210, kills: 1214, heads: 512, rescues: 12, downs: 11, damageTaken: 12345, cash: 12450, state: 'dead' }
-async function card({ solo = false, wave = 24, best = 25, votesIn = false, mode = 'uplink' }) {
+async function card({ solo = false, votesIn = false, mode = 'uplink' }) {
   await pose({
-    light: NIGHT, wave, mode, zombies: crowd(14, 6, 0, 0, 0, 9), friends: solo ? [] : LONG.slice(1).map((name, i) => ({ name, x: i * 1.3 - 1, z: 6, ...HEAVY, score: 90000 - i * 7777, downs: [9, 3, 1][i], rescues: [14, 2, 0][i], cash: 0 })),
+    light: NIGHT, wave: 24, mode, zombies: crowd(14, 6, 0, 0, 0, 9), friends: solo ? [] : LONG.slice(1).map((name, i) => ({ name, x: i * 1.3 - 1, z: 6, ...HEAVY, score: 90000 - i * 7777, downs: [9, 3, 1][i], rescues: [14, 2, 0][i], cash: 0 })),
     set(rec) { Object.assign(rec, HEAVY, { name: LONG[0] }) },
   })
   Object.assign(W, { phase: 'over', left: 7, time: 4503, tx: 12, rec: { count: 80 }, again: new Set(votesIn ? [2, 3] : []) })
   ui.fall = { type: 'leaper', name: LONG[0] }
-  ui.priorBest = best
+  ui.priorBest = 25
   ui.downed = null
   showOver()
   for (let i = 0; i < 3; i++) updateOver()

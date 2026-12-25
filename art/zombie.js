@@ -446,7 +446,6 @@ class Shambler {
     // Chest pitch, yaw, roll, then head pitch, yaw, roll. Each springs back after a hit.
     this.jolt = new Float32Array(6);
     this.speed = new Float32Array(6);
-    this.dress('walker', 0);
   }
 
   dress(kind, look, seed = look * 0.37) {

@@ -116,7 +116,7 @@ function fightScene() {
     ],
   }
 }
-const leap = (s, t, from, mine) => [[t, () => s.sfxPlay.leaperCoil(from, mine)], [t + 0.3, () => s.sfxPlay.leaperShriek(from, mine)], [t + 1.1, () => s.sfxPlay.leaperLand([from[0], 0.8, 1.5, from[3]], mine)]]
+const leap = (s, t, from, mine) => [[t, () => s.sfxPlay.leaperCoil(from)], [t + 0.3, () => s.sfxPlay.leaperShriek(from, mine)], [t + 1.1, () => s.sfxPlay.leaperLand([from[0], 0.8, 1.5, from[3]])]]
 
 /** Everything at once: a full yard, a Pack, both bought guns, friends firing, drops and someone on the ground. */
 function hordeScene({ wave, alive, shooters }) {
@@ -128,7 +128,7 @@ function hordeScene({ wave, alive, shooters }) {
   const spawn = (id, t) => { const a = id * 2.399, type = id % 11 === 3 ? 'brute' : id % 4 === 1 ? 'runner' : id % 5 === 2 ? 'leaper' : 'walker'; W.zombies.set(id, { id, type, a, d: 19 + id % 5, born: t, rx: 0, rz: 0, st: 'walk', pdead: 0 }) }
   let next = 0
   const pace = { walker: 1.7, runner: 3.2, brute: 1.5, leaper: 2.4 }
-  const p = s => s.sfxPlay, once = id => place(...[W.players.get(id)].flatMap(m => [m.rx, m.rz - 9]))
+  const p = s => s.sfxPlay, once = id => { const m = W.players.get(id); return place(m.rx, m.rz - 9) }
   let last = 0
   return {
     W, warm: true,

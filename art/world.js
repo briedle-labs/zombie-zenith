@@ -93,7 +93,7 @@ function buildLightingAndFog(scene) {
 export function buildWorld(scene) {
   const shadowQuads = [];
 
-  const sky = buildSkyAndSun(scene);
+  const skyMat = buildSkyAndSun(scene);
   const lights = buildLightingAndFog(scene);
   const mountainMats = buildMountains(scene);
   const parts = makeParts();
@@ -114,10 +114,8 @@ export function buildWorld(scene) {
     const d = Number.isFinite(darkness) ? clamp(darkness, 0, 1) : 0;
     const dEase = d * (1.6 - 0.6 * d);
 
-    sky.skyMat.uniforms.uTime.value = t;
-    sky.skyMat.uniforms.uDarkness.value = d;
-    sky.mistMat.uniforms.uTime.value = t;
-    sky.mistMat.uniforms.uDarkness.value = d;
+    skyMat.uniforms.uTime.value = t;
+    skyMat.uniforms.uDarkness.value = d;
 
     lights.background.lerpColors(ATMOS.bgDay, ATMOS.bgNight, dEase);
     lights.fog.color.lerpColors(ATMOS.fogDay, ATMOS.fogNight, dEase);

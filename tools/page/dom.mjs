@@ -35,15 +35,11 @@ class El {
   }
   add(child) { this.children.push(child) }
   get firstChild() { return this.children[0] && { remove: () => this.children.shift() } }
-  getAttribute(name) { return this.attributes[name] ?? null }
-  toggleAttribute(name, on = !this.hasAttribute(name)) { on ? this.setAttribute(name, '') : this.removeAttribute(name) }
-  getBoundingClientRect() { return { x: 0, y: 0, width: 0, height: 0, left: 0, top: 0, right: 0, bottom: 0 } }
   before() {}
   after() {}
   remove() {}
   focus() {}
   blur() {}
-  select() {}
   animate() {}
   getAnimations() { return [] }
   querySelector() { return new El('', 'SPAN') }

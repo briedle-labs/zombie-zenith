@@ -64,7 +64,7 @@ export function mergeAndDisposeParts(parts) {
       _tmpNormalMat.getNormalMatrix(matrix);
     }
 
-    const useFlatColor = color !== undefined && color !== null;
+    const useFlatColor = color !== undefined;
     if (useFlatColor) {
       _tmpColor.set(color);
     }
@@ -140,26 +140,46 @@ export function pushCyl(list, rt, rb, h, segs, color, x = 0, y = 0, z = 0, rx = 
   });
 }
 
-export function pushSphere(list, r, ws, hs, color, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1) {
+export function pushSphere(list, r, ws, hs, color, x = 0, y = 0, z = 0) {
   list.push({
     geo: new THREE.SphereGeometry(r, ws, hs),
     color,
-    matrix: composeMat(x, y, z, 0, 0, 0, sx, sy, sz),
+    matrix: composeMat(x, y, z),
   });
 }
 
-export function pushBeam(list, a, b, radius, segs, color) {
+/** A lamp box face, 512 wide: `paint` draws the picture, then `text` goes under it at height `y` in the same fill. */
+export function lampFace(height, paint, text, size, y) {
+  const canvas = makeCanvas(512, height);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  const ctx = canvas.getContext('2d'), font = `800 ${size}px "Barlow Condensed"`;
+  const draw = () => {
+    paint(ctx);
+    ctx.font = font + ', sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(text, 256, y);
+    tex.needsUpdate = true;
+  };
+  draw();
+  document.fonts.load(font).then(draw, () => {});
+  return tex;
+}
+
+/** The length from `a` to `b`, and the matrix that stands an upright, centred shape along that line. */
+export function along(a, b) {
   const dir = new THREE.Vector3().subVectors(b, a);
   const len = dir.length();
-  if (len < 1e-4) return;
   const mid = new THREE.Vector3().addVectors(a, b).multiplyScalar(0.5);
-  const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
-  const mat = new THREE.Matrix4().compose(mid, quat, new THREE.Vector3(1, 1, 1));
-  list.push({
-    geo: new THREE.CylinderGeometry(radius, radius, len, segs),
-    color,
-    matrix: mat,
-  });
+  const turn = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+  return { len, matrix: new THREE.Matrix4().compose(mid, turn, new THREE.Vector3(1, 1, 1)) };
+}
+
+export function pushBeam(list, a, b, radius, segs, color) {
+  const { len, matrix } = along(a, b);
+  if (len < 1e-4) return;
+  list.push({ geo: new THREE.CylinderGeometry(radius, radius, len, segs), color, matrix });
 }
 
 export function pushCatenary(list, a, b, sag, segments, radius, color) {
@@ -197,11 +217,8 @@ export function pushBevelBox(list, w, h, d, bevel, color, x = 0, y = 0, z = 0, r
 }
 
 export function pushLimb(list, a, b, rA, rB, segs, color, capA = true, capB = true) {
-  const dir = new THREE.Vector3().subVectors(b, a);
-  const len = dir.length();
+  const { len, matrix } = along(a, b);
   if (len < 1e-4) return;
-  const mid = new THREE.Vector3().addVectors(a, b).multiplyScalar(0.5);
-  const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
   const pts = [
     new THREE.Vector2(Math.max(0.001, rA), -len * 0.5),
     new THREE.Vector2(rA * 0.88 + rB * 0.16, -len * 0.22),
@@ -210,8 +227,7 @@ export function pushLimb(list, a, b, rA, rB, segs, color, capA = true, capB = tr
     new THREE.Vector2(Math.max(0.001, rB), len * 0.5),
   ];
   const geo = new THREE.LatheGeometry(pts, segs);
-  const mat = new THREE.Matrix4().compose(mid, quat, new THREE.Vector3(1, 1, 1));
-  list.push({ geo, color, matrix: mat });
+  list.push({ geo, color, matrix });
   if (capA) {
     list.push({
       geo: new THREE.SphereGeometry(rA * 0.98, segs, Math.max(5, Math.floor(segs * 0.6))),
@@ -228,13 +244,10 @@ export function pushLimb(list, a, b, rA, rB, segs, color, capA = true, capB = tr
   }
 }
 
-export function pushSculptedSphere(list, rx, ry, rz, ws, hs, baseColor, x, y, z, deformFn, colorFn, rotX = 0, rotY = 0, rotZ = 0) {
+export function pushSculptedSphere(list, rx, ry, rz, ws, hs, color, x, y, z, deformFn, rotX = 0, rotY = 0, rotZ = 0) {
   const geo = new THREE.SphereGeometry(1, ws, hs);
   const pos = geo.getAttribute('position');
-  const cols = colorFn ? new Float32Array(pos.count * 3) : null;
   const v = new THREE.Vector3();
-  const baseCol = new THREE.Color(baseColor);
-  const tmpC = new THREE.Color();
 
   for (let i = 0; i < pos.count; i++) {
     v.fromBufferAttribute(pos, i);
@@ -244,21 +257,9 @@ export function pushSculptedSphere(list, rx, ry, rz, ws, hs, baseColor, x, y, z,
     v.set(ux * rx, uy * ry, uz * rz);
     if (deformFn) deformFn(v, ux, uy, uz);
     pos.setXYZ(i, v.x, v.y, v.z);
-    if (cols) {
-      tmpC.copy(baseCol);
-      colorFn(tmpC, ux, uy, uz, v);
-      cols[i * 3] = tmpC.r;
-      cols[i * 3 + 1] = tmpC.g;
-      cols[i * 3 + 2] = tmpC.b;
-    }
   }
-  if (cols) geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
   geo.computeVertexNormals();
-  list.push({
-    geo,
-    color: cols ? null : baseColor,
-    matrix: composeMat(x, y, z, rotX, rotY, rotZ),
-  });
+  list.push({ geo, color, matrix: composeMat(x, y, z, rotX, rotY, rotZ) });
 }
 
 let _sharedShadowTex = null;

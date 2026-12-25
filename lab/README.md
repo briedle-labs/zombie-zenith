@@ -57,7 +57,7 @@ node lab/balance.js
 node lab/balance.js --row D
 ```
 
-This plays about 860 whole runs with every kind of player, and one line says whether each question about the game's difficulty has the right answer. It exits with 1 if one does not. It takes about 5 minutes on four cores. `--jobs` sets how many cores to use, and `--runs 20` plays only the first 20 seeds of each set for a quick look. Seeds start at 5000, so two builds meet the same encounters. The knobs to turn are `TIDE` in [tide.js](../parts/tide.js), `LOUDER` in [mast.js](../parts/mast.js), `PER_WAVE` in [drops.js](../parts/drops.js) and each `reserve` in [rules.js](../rules.js). Never tune with waves 1 to 7.
+This plays up to 880 whole runs with every kind of player, and one line says whether each question about the game's difficulty has the right answer. It exits with 1 if one does not. It takes about 5 minutes on four cores. `--jobs` sets how many cores to use, and `--runs 20` plays only the first 20 seeds of each set for a quick look. Seeds start at 5000, so two builds meet the same encounters. The knobs to turn are `TIDE` in [tide.js](../parts/tide.js), `LOUDER` in [mast.js](../parts/mast.js), `PER_WAVE` in [drops.js](../parts/drops.js) and each `reserve` in [rules.js](../rules.js). Never tune with waves 1 to 7.
 
 `playRun({ drops: false })` and `playRun({ lockers: false })` leave that part out. They exist for this check only.
 

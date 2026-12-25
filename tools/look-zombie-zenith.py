@@ -281,7 +281,7 @@ def main() -> int:
                     if not drive.WINDOWS and not args.time and not staged:
                         page.add_init_script(QUICK_CANVAS)
                     if args.low:
-                        page.add_init_script("localStorage.setItem('deadair.fx', JSON.stringify('low'))")
+                        page.add_init_script(drive.LOW_EFFECTS)
                     page.on("pageerror", lambda e: errors.append(str(e)))
                     page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
                     page.goto((STAGE if staged else args.file).resolve().as_uri(), wait_until="commit")

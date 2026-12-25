@@ -392,7 +392,7 @@ export function buildSkyAndSun(scene) {
   mistMesh.raycast = () => {};
   scene.add(mistMesh);
 
-  return { skyMat, mistMat };
+  return skyMat;
 }
 
 // Where the ranges dip and rise: compass angle from north, width, then a share of height for near, mid and far.

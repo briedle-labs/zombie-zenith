@@ -8,7 +8,6 @@ const post = message => { if (!globalThis.cut) bus.postMessage(message) }
 class Emitter {
   listeners = {}
   on(kind, listener) { (this.listeners[kind] ??= []).push(listener) }
-  once(kind, listener) { this.on(kind, listener) }
   emit(kind, ...args) { for (const listener of this.listeners[kind] ?? []) listener(...args) }
 }
 

@@ -9,8 +9,9 @@ const REACH = 2
 const HOLD = 0.4
 
 export const lockersLit = W => !W.lab && (W.wave > 1 || (W.wave === 1 && W.phase === 'break'))
-export const ammoCost = W => Math.max(500, 100 * W.wave)
-const costAt = (W, p, gun) => (p.gun === gun ? ammoCost(W) : WEAPONS[gun].cost)
+const ammoCost = W => Math.max(500, 100 * W.wave)
+/** What this player pays here: the gun, or more ammo if they own it. */
+export const costAt = (W, p, gun) => (p.gun === gun ? ammoCost(W) : WEAPONS[gun].cost)
 
 /** Nothing here for this player to load. Only their own machine knows, because ammo never travels. */
 const full = (p, body, gun) => {

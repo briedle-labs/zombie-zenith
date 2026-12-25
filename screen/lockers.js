@@ -1,8 +1,8 @@
 import * as THREE from 'three'
 import { blocks } from '../arena.js'
-import { mergeAndDisposeParts, pushBox, pushCyl } from '../art/kit.js'
+import { lampFace, mergeAndDisposeParts, pushBox, pushCyl } from '../art/kit.js'
 import { arm } from '../operator.js'
-import { LOCKERS, ammoCost, lockersLit } from '../parts/lockers.js'
+import { LOCKERS, costAt, lockersLit } from '../parts/lockers.js'
 import { NO_UP, WEAPONS } from '../rules.js'
 import { scene } from '../view/stage.js'
 import { lockers as SOUNDS } from '../feature-sounds.js'
@@ -55,16 +55,15 @@ export function hud(g) {
   inHand = me.held
 
   const at = lit && rec ? LOCKERS.find(l => l.id === me.using) : null
-  const cost = gun => (rec.gun === gun ? ammoCost(W) : WEAPONS[gun].cost)
-  if (at && rec.cash < cost(at.gun) && refused !== at.id) g.sfx.deny()
+  if (at && rec.cash < costAt(W, rec, at.gun) && refused !== at.id) g.sfx.deny()
   refused = at ? at.id : ''
 
   // Point the way to what this player is shopping for, in the break only.
   if (!lit || W.phase !== 'break' || rec?.state !== 'up') return
-  for (const { id, gun, x, z } of LOCKERS) {
+  for (const { gun, x, z } of LOCKERS) {
     const wants = rec.gun ? rec.gun === gun && me.reserve < WEAPONS[gun].reserve / 3 : true
     const d = Math.hypot(x - me.x, z - me.z)
-    if (wants && rec.cash >= cost(gun) && d > 3) {
+    if (wants && rec.cash >= costAt(W, rec, gun) && d > 3) {
       g.marker('locker' + gun, 'uplink', `<div class="ic"></div><span>${rec.gun ? WEAPONS[gun].ammo : WEAPONS[gun].name} · ${Math.round(d)}m</span>`, x, 2.9, z, true)
     }
   }
@@ -86,35 +85,19 @@ const SHAPES = {
 }
 
 /** A lamp box with the gun cut out of its face. */
-function stencil(id, name) {
-  const c = document.createElement('canvas')
-  c.width = 512
-  c.height = 224
-  const tex = new THREE.CanvasTexture(c)
-  tex.colorSpace = THREE.SRGBColorSpace
-  tex.anisotropy = 8
-  const ctx = c.getContext('2d'), font = '800 58px "Barlow Condensed"'
-  const draw = () => {
-    ctx.fillStyle = '#15110f'
-    ctx.fillRect(0, 0, 512, 224)
-    ctx.strokeStyle = '#ff9a3c'
-    ctx.lineWidth = 5
-    ctx.strokeRect(9, 9, 494, 206)
-    ctx.fillStyle = '#ffc06a'
-    for (const shape of SHAPES[id]) {
-      ctx.beginPath()
-      for (const [x, y] of shape) ctx.lineTo(x * 0.92 + 20, y + 18)
-      ctx.fill()
-    }
-    ctx.font = font + ', sans-serif'
-    ctx.textAlign = 'center'
-    ctx.fillText(name, 256, 200)
-    tex.needsUpdate = true
+const stencil = (id, name) => lampFace(224, ctx => {
+  ctx.fillStyle = '#15110f'
+  ctx.fillRect(0, 0, 512, 224)
+  ctx.strokeStyle = '#ff9a3c'
+  ctx.lineWidth = 5
+  ctx.strokeRect(9, 9, 494, 206)
+  ctx.fillStyle = '#ffc06a'
+  for (const shape of SHAPES[id]) {
+    ctx.beginPath()
+    for (const [x, y] of shape) ctx.lineTo(x * 0.92 + 20, y + 18)
+    ctx.fill()
   }
-  draw()
-  document.fonts.load(font).then(draw, () => {})
-  return tex
-}
+}, name, 58, 200)
 
 const HIGH = 2.15
 const signs = LOCKERS.map(({ id, gun, on }) => {

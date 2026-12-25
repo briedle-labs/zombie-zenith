@@ -209,7 +209,7 @@ function pickTarget(mem, me, visible, allies, cfg, now) {
   for (const item of visible) {
     const { z, pt } = item
     const seen = mem.seenAt.get(z.id)
-    if (seen === undefined || now - seen < cfg.reaction) continue
+    if (now - seen < cfg.reaction) continue
     const d = Math.max(1.0, pt.dist)
     let score = 10 / d
     if (z.type === 'runner') score *= d < 8 ? 1.7 : 1.35
@@ -810,13 +810,11 @@ export function makeAgent(profile, seed = 0, slot = 0) {
       mem.lookYaw = curYaw
     } else if (Math.hypot(move.mx, move.mz) > 0.2) {
       goalYaw = Math.atan2(-move.mx, -move.mz)
-      goalPitch = 0
       mem.lookYaw = goalYaw
     } else {
       const cx = (view.zone ? view.zone.x : 0) - me.x
       const cz = (view.zone ? view.zone.z : 0) - me.z
       if (Math.hypot(cx, cz) > 1.5) goalYaw = Math.atan2(-cx, -cz)
-      goalPitch = 0
     }
 
     const yaw = stepYaw(mem, curYaw, goalYaw, cfg.turnRate, cfg.maxTurn, dt)
@@ -831,7 +829,7 @@ export function makeAgent(profile, seed = 0, slot = 0) {
       mem.sprintOn = wantSprintRaw
       mem.sprintAt = now
     }
-    const sprint = mem.sprintOn && forward === 1 && !reviving
+    const sprint = mem.sprintOn
 
     const canShoot = !reviving && !wantReload && !sprint && me.reload <= 0 && (me.mag > 0 || me.oc > 0)
     let fire = false
@@ -854,7 +852,7 @@ export function makeAgent(profile, seed = 0, slot = 0) {
       }
     }
 
-    const wantAdsRaw = me.state !== 'dead' && !reviving && !sprint && !wantReload && me.reload <= 0 && !!target
+    const wantAdsRaw = !reviving && !sprint && !wantReload && me.reload <= 0 && !!target
       && runnerDist > 7.0
       && (mem.adsOn
         ? (targetDist > cfg.adsMin - 2.4 && nearest > 4.6)
@@ -863,7 +861,7 @@ export function makeAgent(profile, seed = 0, slot = 0) {
       mem.adsOn = wantAdsRaw
       mem.adsAt = now
     }
-    const aim = mem.adsOn && !sprint && !reviving && me.reload <= 0 && !wantReload
+    const aim = mem.adsOn
 
     const controls = {
       forward,

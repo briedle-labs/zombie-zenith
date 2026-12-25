@@ -3,7 +3,7 @@ import { buildWorld } from './art/world.js'
 import { makeSurvivor } from './art/survivor.js'
 import {
   clamp, damp, wrap, angleDamp, r2, ARENA, EYE, WALK, WEAPONS,
-  REVIVE_REACH, BLEED, ZONE_R, OVERCLOCK, SLOTS, TYPES, UPGRADES, NO_UP, price, upgradeInfo, gunStats, gunLine, joinCash,
+  REVIVE_REACH, BLEED, ZONE_R, OVERCLOCK, SLOTS, UPGRADES, NO_UP, price, upgradeInfo, gunStats, gunLine, joinCash,
 } from './rules.js'
 import { circleFree } from './arena.js'
 import { SHELTER, createCombat, departed, newPlayer, newWorld } from './combat.js'
@@ -45,7 +45,6 @@ import {
 import { acquireZView, headKills, hitZombie, releaseZView, updateHorde, zViews } from './view/horde.js'
 
 const $ = id => document.getElementById(id)
-const pick = arr => arr[(Math.random() * arr.length) | 0]
 const r3 = v => Math.round(v * 1000) / 1000
 const pad2 = n => String(n).padStart(2, '0')
 const bestKey = (mode, online) => 'best.' + mode + (online ? '.room' : '.solo')
@@ -1026,7 +1025,6 @@ function resetLocal(x, z) {
   for (const part of screens) part.reset?.(g)
 }
 
-
 const myUp = () => {
   const p = myRec()
   return p ? p.up : NO_UP
@@ -1183,9 +1181,7 @@ function updateCamera(dt) {
 }
 
 function updateViews(dt) {
-  updateHorde(W, dt, z => {
-    hearing.groan(z, ear())
-  })
+  updateHorde(W, dt, z => hearing.groan(z, ear()))
 
   for (const p of W.players.values()) {
     if (p.id === me.id) continue
@@ -1864,10 +1860,8 @@ function refreshPause() {
   setText($('btnQuit'), role === 'client' ? 'Leave' : role === 'host' ? 'End room' : 'Title')
 }
 
-function menuMessage(text, ok) {
-  const el = $('menuMsg')
-  el.className = ok ? 'msg ok mono' : 'msg mono'
-  setText(el, text)
+function menuMessage(text) {
+  setText($('menuMsg'), text)
 }
 
 function lobbyUi(kind) {
@@ -1896,7 +1890,7 @@ function renderRoster() {
   const html = list.map(p => {
     const label = p.id === me.id ? ' · YOU' : p.id === 1 ? ' · HOST' : ''
     const badge = p.sharing ? '<span class="sharing"> · SHARING</span>' : ''
-    return `<li class="${p.id === me.id ? 'you' : ''}" style="--c:${SLOT_CSS[p.slot % SLOT_CSS.length]}">${p.name}${label}${badge}</li>`
+    return `<li style="--c:${SLOT_CSS[p.slot % SLOT_CSS.length]}">${p.name}${label}${badge}</li>`
   }).join('') || '<li>Waiting for the host…</li>'
   const el = $('roster')
   if (el._html !== html) {

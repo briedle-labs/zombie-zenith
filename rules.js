@@ -41,11 +41,11 @@ export const STAGED = [[-1.2, -2.5], [2.6, -4.2]]
 
 /** `girth` is the radius that stops a bullet, arms included, before `scale`. */
 export const TYPES = {
-  walker: { hp: 100, speed: 2.3, dmg: 14, reach: 1.25, cd: 1.1, scale: 1, girth: 0.34, score: 100, anim: 1, pitch: 1, tint: [1, 1, 1] },
-  runner: { hp: 60, speed: 5.0, dmg: 9, reach: 1.15, cd: 0.85, scale: 0.93, girth: 0.34, score: 150, anim: 2.1, pitch: 1.35, tint: [1.08, 0.92, 0.88] },
-  brute: { hp: 450, speed: 1.9, dmg: 28, reach: 1.65, cd: 1.6, scale: 1.34, girth: 0.5, score: 400, anim: 0.72, pitch: 0.6, tint: [0.72, 0.68, 0.86] },
+  walker: { hp: 100, speed: 2.3, dmg: 14, reach: 1.25, cd: 1.1, scale: 1, girth: 0.34, score: 100 },
+  runner: { hp: 60, speed: 5.0, dmg: 9, reach: 1.15, cd: 0.85, scale: 0.93, girth: 0.34, score: 150 },
+  brute: { hp: 450, speed: 1.9, dmg: 28, reach: 1.65, cd: 1.6, scale: 1.34, girth: 0.5, score: 400 },
   // It never swipes. `dmg` is what a leap does.
-  leaper: { hp: 80, speed: 4.2, dmg: 18, reach: 1.15, cd: 0.9, scale: 0.96, girth: 0.34, score: 200, anim: 2.1, pitch: 1.7, tint: [1, 1, 1] },
+  leaper: { hp: 80, speed: 4.2, dmg: 18, reach: 1.15, cd: 0.9, scale: 0.96, girth: 0.34, score: 200 },
 }
 
 /**
@@ -144,13 +144,12 @@ const PATTERNS = {
 }
 const EARLY = ['open', 'second', 'north', 'heavy', 'horde']
 const LATER = ['pincer', 'runners', 'heavy', 'north']
-/** The shape of any wave after the fifth, as `waveRecipe` picks it. */
+/** The shape of any wave after the fifth. */
 export const laterPattern = n => PATTERNS[n % 5 === 0 ? 'horde' : LATER[(n - 6) % 4]]
 /** The dead start out stiff and few at a time. They loosen up wave by wave and reach full strength here. */
 export const LIMBER = 8
 export function waveRecipe(n, players) {
-  const key = n <= 5 ? EARLY[n - 1] : n % 5 === 0 ? 'horde' : LATER[(n - 6) % 4]
-  const P = PATTERNS[key]
+  const P = n <= 5 ? PATTERNS[EARLY[n - 1]] : laterPattern(n)
   const co = 1 + (players - 1) * 0.55
   const count = Math.round((4 + n * 2.6) * (P.horde ? 1.5 : 1) * co)
   const brutes = P.brutes ? Math.max(1, Math.round((n / 4) * P.brutes * co)) : 0

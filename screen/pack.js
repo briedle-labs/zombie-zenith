@@ -7,9 +7,9 @@ const SHOWN = 3
 let squads = []
 
 export const events = {
-  coil(g, ev, mine) { g.sfx.leaperCoil(g.spatial(...ev.at), mine) },
+  coil(g, ev) { g.sfx.leaperCoil(g.spatial(...ev.at)) },
   shriek(g, ev, mine) { g.sfx.leaperShriek(g.spatial(...ev.at), mine) },
-  land(g, ev, mine) { g.sfx.leaperLand(g.spatial(...ev.at), mine) },
+  land(g, ev) { g.sfx.leaperLand(g.spatial(...ev.at)) },
   clear(g, ev) { if (isPack(ev.n)) g.feed(`THE PACK IS DEAD · OVERCLOCK ${OVERCLOCK}s`, 'pts') },
   squad(g, ev) {
     squads.push({ side: ev.side, at: ev.at, until: g.clock + SHOWN })

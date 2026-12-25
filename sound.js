@@ -165,7 +165,7 @@ function reverb(seconds, cutoff, preDelay, level) {
       d[i] = y * Math.exp((-6.9 * t) / seconds)
     }
   }
-  const input = ctx.createGain()
+  const input = bus()
   const delay = ctx.createDelay(0.1)
   delay.delayTime.value = preDelay
   const verb = ctx.createConvolver()
@@ -173,10 +173,8 @@ function reverb(seconds, cutoff, preDelay, level) {
   const low = ctx.createBiquadFilter()
   low.type = 'lowpass'
   low.frequency.value = cutoff
-  const wet = ctx.createGain()
-  wet.gain.value = level
   // No low end comes back, or rapid fire turns to mud.
-  input.connect(delay).connect(verb).connect(low).connect(filter('highpass', 250)).connect(wet).connect(tails)
+  input.connect(delay).connect(verb).connect(low).connect(filter('highpass', 250)).connect(bus(tails, level))
   return input
 }
 
@@ -480,9 +478,12 @@ function driven(dest) {
   return w
 }
 
+/** The same direction, but never fainter than `loud` or further than `far`, for what a player must not miss. */
+const closer = ([pan, vol, d, ahead], loud, far = Infinity) => [pan, Math.max(loud, vol), Math.min(d, far), ahead]
+
 /** A brute comes down like a wall, and lets out what was left in it. */
 function fallen(place, t) {
-  const o = outside([place[0], Math.max(0.6, place[1]), Math.min(place[2], 8), place[3]], { gain: 1.3, dur: 1.8, echo: 0.35 })
+  const o = outside(closer(place, 0.6, 8), { gain: 1.3, dur: 1.8, echo: 0.35 })
   tone(driven(bus(o, 0.8)), t + 0.12, 0.6, { freq: 85, to: 28, bend: 0.45, gain: 1, attack: 0.004 })
   tone(o, t + 0.12, 0.2, { type: 'triangle', freq: 170, to: 70, gain: 0.6 })
   take(o, t + 0.14, 'snow', { rate: 0.45, gain: 1.4 })
@@ -651,7 +652,7 @@ export const sfxPlay = {
     noise(o, t, 0.09, { type: 'lowpass', freq: rnd(280, 460), gain: 0.6 })
     take(o, t, 'snow', { gain: 0.35, rate: rnd(1.05, 1.35) })
   },
-  morse(pattern, freq = 760, gainV = 0.16, start = 0, o = out()) {
+  morse(pattern, freq, gainV, start, o) {
     let t = now() + start
     const unit = 0.07
     for (const c of pattern) {
@@ -660,9 +661,6 @@ export const sfxPlay = {
       tone(o, t, len, { type: 'sine', freq, gain: gainV, attack: 0.005 })
       t += len + unit
     }
-  },
-  staticBurst(dur = 0.4, gainV = 0.25, o = out(), t = now()) {
-    noise(o, t, dur, { type: 'bandpass', freq: 1500, q: 0.7, gain: gainV, attack: 0.01 })
   },
   /** Dread arrives before they do. Every fifth wave gets the siren instead of the horn. */
   waveStart(n) {
@@ -742,10 +740,8 @@ export const sfxPlay = {
   mateDown(place) {
     if (!awake()) return
     const t = now()
-    const [pan, , d, ahead] = place
     // Bad news has to arrive however far away they are.
-    const near = [pan, Math.max(0.6, place[1]), Math.min(d, 8), ahead]
-    const o = outside(near, { gain: 5, dur: 1.4, echo: 0.35, bright: 14000 })
+    const o = outside(closer(place, 0.6, 8), { gain: 5, dur: 1.4, echo: 0.35, bright: 14000 })
     noise(o, t, 0.05, { freq: 2100, q: 0.8, gain: 0.7, attack: 0.002 })
     tone(o, t + 0.04, 0.22, { freq: 95, to: 45, gain: 0.8 })
     const set = filter('bandpass', 1300, 0.4)
@@ -762,13 +758,13 @@ export const sfxPlay = {
   /** One beep from a friend who is still down. Follow it. */
   mateBeacon(place) {
     if (!awake()) return
-    const o = outside([place[0], Math.max(0.45, place[1]), Math.min(place[2], 12), place[3]], { gain: 0.67, dur: 0.3, round: true })
+    const o = outside(closer(place, 0.45, 12), { gain: 0.67, dur: 0.3, round: true })
     tone(o, now(), 0.16, { type: 'triangle', freq: 1050, gain: 0.7, attack: 0.006 })
   },
   /** They bled out. The line goes flat, then to noise. */
   mateLost(place) {
     if (!awake()) return
-    const o = outside([place[0], Math.max(0.5, place[1]), Math.min(place[2], 10), place[3]], { gain: 1.45, dur: 1.2, bright: 14000 })
+    const o = outside(closer(place, 0.5, 10), { gain: 1.45, dur: 1.2, bright: 14000 })
     const t = now()
     // A carrier with nobody on it, held level, then the squelch closes.
     const line = bus(o, 0)
@@ -881,14 +877,14 @@ export const sfxPlay = {
   },
   linemanRoar(place, id) {
     if (!awake()) return
-    voice('brute', [place[0], Math.max(0.6, place[1]), Math.min(place[2], 5), place[3]], now(), id)
+    voice('brute', closer(place, 0.6, 5), now(), id)
     duck(4, 0.8)
   },
   /** His transformer winds up for `seconds`, then cuts dead: he has locked on. Call the result to stop it early. */
   linemanAim(place, seconds) {
     if (!awake()) return () => {}
     const t = now(), end = t + seconds
-    const o = outside([place[0], Math.max(0.6, place[1]), Math.min(place[2], 8), place[3]], { gain: 0.6, dur: seconds, round: true })
+    const o = outside(closer(place, 0.6, 8), { gain: 0.6, dur: seconds, round: true })
     const swell = bus(o, 0)
     const feed = filter('lowpass', 1800)
     feed.connect(swell)
@@ -910,7 +906,7 @@ export const sfxPlay = {
   linemanCrash(place) {
     if (!awake()) return
     const t = now()
-    const o = outside([place[0], Math.max(0.6, place[1]), place[2], place[3]], { gain: 1.2, dur: 1.6, bright: 11000, echo: 0.5 })
+    const o = outside(closer(place, 0.6), { gain: 1.2, dur: 1.6, bright: 11000, echo: 0.5 })
     tone(driven(bus(o, 0.6)), t, 0.4, { freq: 100, to: 32, gain: 1, attack: 0.001 })
     for (const [f, len, g] of [[310, 1.2, 0.3], [487, 0.9, 0.24], [823, 0.7, 0.18], [1370, 0.45, 0.12], [2210, 0.25, 0.08]]) tone(o, t, len, { freq: f * rnd(0.98, 1.02), gain: g, attack: 0.001 })
     noise(driven(bus(o, 0.4)), t, 0.12, { freq: 900, q: 0.6, gain: 1, attack: 0.001 })
@@ -934,7 +930,7 @@ export const sfxPlay = {
     if (!awake()) return
     // Its own voice: the wave clears in the same instant, and would cut it off.
     const o = out(0, 0.9, 0.2, 1)
-    this.staticBurst(0.25, 0.1, o)
+    noise(o, now(), 0.25, { type: 'bandpass', freq: 1500, q: 0.7, gain: 0.1, attack: 0.01 })
     this.morse('.-.', 980, 0.1, 0.25, o)
   },
 }
@@ -964,25 +960,19 @@ function startAmbience() {
   wind.connect(bus(amb, 0.6))
   // Rumble, moving separately in each ear.
   for (const [pan, rate, hz] of [[-0.9, 1, 0.07], [0.9, 0.93, 0.11]]) {
-    const level = ctx.createGain()
-    level.gain.value = 0.72
+    const level = bus(panner(pan, wind), 0.72)
     sway(level.gain, hz, 0.28)
-    const p = ctx.createStereoPanner()
-    p.pan.value = pan
-    pinkSource(rate).connect(filter('lowpass', 230)).connect(filter('lowpass', 230)).connect(level).connect(p).connect(wind)
+    pinkSource(rate).connect(filter('lowpass', 230)).connect(filter('lowpass', 230)).connect(level)
   }
   // Two howls that wander in pitch and swell at their own pace.
   for (const [pan, rate, low, high, q, drift, swell] of [[-0.55, 0.97, 260, 540, 8, 0.043, 0.061], [0.6, 1.04, 420, 780, 9, 0.031, 0.083]]) {
     const band = filter('bandpass', (low + high) / 2, q)
     sway(band.frequency, drift, (high - low) * 0.3)
     sway(band.frequency, drift * 2.7, (high - low) * 0.18)
-    const level = ctx.createGain()
-    level.gain.value = 2
+    const level = bus(panner(pan, wind), 2)
     sway(level.gain, swell, 1.1)
     sway(level.gain, swell * 2.3, 0.7)
-    const p = ctx.createStereoPanner()
-    p.pan.value = pan
-    pinkSource(rate).connect(band).connect(filter('lowpass', 1100)).connect(level).connect(p).connect(wind)
+    pinkSource(rate).connect(band).connect(filter('lowpass', 1100)).connect(level)
   }
   // Echo from the bed, so it follows the ambience level and dips with everything else.
   send(bedTone, hall, 0.4)
@@ -990,9 +980,7 @@ function startAmbience() {
   const hum = ctx.createOscillator()
   hum.type = 'triangle'
   hum.frequency.value = 60
-  const level = ctx.createGain()
-  level.gain.value = 0.045
-  hum.connect(filter('lowpass', 240)).connect(level).connect(amb)
+  hum.connect(filter('lowpass', 240)).connect(bus(amb, 0.045))
   hum.start(t)
 }
 

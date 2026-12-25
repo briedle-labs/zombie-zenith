@@ -147,7 +147,7 @@ export class Mold {
    * `puff(angle, y, edge, ring)` adds cloth thickness and `jag(angle, ring)` tears a ring up or down.
    * `gap(ring)` leaves the front open by that angle on each side.
    */
-  tube(field, ys, cols, { x = 0, z = 0, from = 0, span = TAU, gap, puff, jag, paint, bind, wet }) {
+  tube(field, ys, cols, { x = 0, z = 0, from = 0, span = TAU, gap, puff, jag, paint, bind }) {
     const closed = !gap && span > 6.2;
     const n = Math.max(closed ? 6 : 4, Math.round(cols * this.detail));
     let rings = ys;
@@ -163,11 +163,11 @@ export class Mold {
       const dx = Math.sin(a), dz = Math.cos(a);
       const t = cast(field, x, y, z, dx, 0, dz) + (puff ? puff(a, y, closed ? 1 : Math.min(c, n - 1 - c), rings[r]) : 0);
       out[0] = x + dx * t; out[1] = y; out[2] = z + dz * t;
-    }, (col, p, r, c, normal) => paint(col, p, rings[r], c, normal), bind, wet);
+    }, (col, p, r, c, normal) => paint(col, p, rings[r], c, normal), bind);
   }
 
   /** Shrink-wraps a shape from one point inside it, with most columns on the front. */
-  ball(field, [x, y, z], rows, cols, { paint, bind, front = 0, wet }) {
+  ball(field, [x, y, z], rows, cols, { paint, bind, front = 0 }) {
     const nr = Math.max(5, Math.round(rows * this.detail)), nc = Math.max(6, Math.round(cols * this.detail));
     this.sheet(nr, nc, true, (r, c, out) => {
       const u = (TAU * c) / nc;
@@ -177,7 +177,7 @@ export class Mold {
       const dx = Math.sin(a) * Math.cos(e), dy = Math.sin(e), dz = Math.cos(a) * Math.cos(e);
       const t = cast(field, x, y, z, dx, dy, dz);
       out[0] = x + dx * t; out[1] = y + dy * t; out[2] = z + dz * t;
-    }, paint, bind, wet);
+    }, paint, bind);
   }
 
   /** A tapering, bendable strand through `points`: fingers, ribs, hair, straps. */
