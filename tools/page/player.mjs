@@ -1,12 +1,14 @@
 // One player's browser, as a worker: the real game.js on a fake page. Code from tab.mjs runs inside it.
+import { readFileSync } from 'node:fs'
 import { registerHooks } from 'node:module'
 import { parentPort, workerData } from 'node:worker_threads'
 import { installPage } from './dom.mjs'
 
 const ROOT = new URL('../../', import.meta.url).href
 const GAME = ROOT + 'game.js'
+const STAGE_FILE = new URL('tools/look-stage.js', ROOT)
 const VIEW = new URL('./view.mjs', import.meta.url).href
-const { patch = [], protocol, drawn } = workerData
+const { patch = [], protocol, drawn, stage = false } = workerData
 // game.js exports nothing. This adds a window onto its own variables and leaves its code alone, unless a test
 // asks for another build with `patch` or `protocol`.
 const bridge = ';globalThis.G = { get W() { return W }, me, settings, career, conn2pid, get host() { return host }, get client() { return client }, get screen() { return screen }, get lostOpen() { return lostOpen }, get combat() { return combat }, inputActive, toTitle }'
@@ -27,6 +29,7 @@ registerHooks({
       if (!source.includes(old)) throw Error('Nothing to patch: ' + old)
       source = source.replace(old, other)
     }
+    if (stage) source += '\n' + readFileSync(STAGE_FILE, 'utf8')
     return { ...loaded, source: source + bridge }
   },
 })

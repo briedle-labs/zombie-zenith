@@ -35,6 +35,7 @@ _PAGE_TESTS = glob(
 ) + [
     "cover.test.js",
     "rooms.test.js",
+    "stage.test.js",
 ]
 
 node_test(
@@ -51,6 +52,7 @@ node_test(
     srcs = _PAGE_TESTS,
     data = [
         "package.json",
+        "tools/look-stage.js",
         ":page",
     ],
 )

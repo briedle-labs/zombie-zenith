@@ -40,7 +40,7 @@ Run room drives through the skill's wrapper. It answers the PeerJS signaling req
 uv run --script .agents/skills/verify-zombie-zenith/scripts/local-rooms.py drive room
 ```
 
-It must end with `PASS`, then a count of signaling connections above zero. `control-zombie-zenith.py drive room` plays the same journey through the public PeerJS service. Use that only to check the service itself. The wrapper has run on Linux but was not run on Windows.
+It must end with `PASS`, then a count of signaling connections above zero. `control-zombie-zenith.py drive room` plays the same journey through the public PeerJS service. Use that only to check the service itself.
 
 Use only rooms the run creates. Only `drive invite` starts a server, on this machine while it runs. Never set game state, seed records or bypass the lobby to get a pass.
 
