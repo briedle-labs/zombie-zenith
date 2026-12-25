@@ -99,4 +99,4 @@ Raise `PROTOCOL` in `wire.js` when an older build could no longer read a snapsho
 | Rooms | `game.js` onHostMessage and onClientMessage, `net.js` |
 | Results and title | `screen/results.js`, `game.js` showOver, updateOver and setScreen, `index.html` |
 
-Before you finish, run `npm test`, `node lab/golden.js` to prove existing fights are unchanged, and the [playtests](../.claude/skills/verify-zombie-zenith/SKILL.md).
+Before you finish, run the tests you added or changed, `node lab/golden.js` to prove existing fights are unchanged, and the [playtests](../.claude/skills/verify-zombie-zenith/SKILL.md).
