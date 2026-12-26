@@ -1,6 +1,7 @@
 load("@aspect_rules_js//js:defs.bzl", "js_library")
 load("@npm_zombie_zenith//:defs.bzl", "npm_link_all_packages")
 load("//bazel:js.bzl", "NODE_TESTS", "node_test")
+load("//bazel:pytest.bzl", "pytest_test")
 
 # One package for the whole game. Every file is plain JavaScript, which Gazelle skips by default.
 # gazelle:js enabled
@@ -70,6 +71,21 @@ node_test(
         "package.json",
         ":zombie-zenith",
     ] + glob(["sounds/*.mp3"]),
+)
+
+pytest_test(
+    name = "tools_tests",
+    srcs = glob(
+        [
+            "tools/test_*.py",
+            "tools/*_test.py",
+        ],
+        allow_empty = True,
+    ),
+    data = [
+        "tools/hear-zombie-zenith.js",
+        "tools/hear-zombie-zenith.py",
+    ],
 )
 
 npm_link_all_packages(name = "node_modules")
