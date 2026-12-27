@@ -2,6 +2,7 @@ load("@aspect_rules_js//js:defs.bzl", "js_library")
 load("@npm_zombie_zenith//:defs.bzl", "npm_link_all_packages")
 load("//bazel:js.bzl", "NODE_TESTS", "node_test")
 load("//bazel:pytest.bzl", "pytest_test")
+load("//bazel:static.bzl", "ruff_mistakes_test", "static_py_files")
 
 # One package for the whole game. Every file is plain JavaScript, which Gazelle skips by default.
 # gazelle:js enabled
@@ -217,3 +218,7 @@ js_library(
     ],
     deps = [":zombie-zenith"],
 )
+
+static_py_files()
+
+ruff_mistakes_test()
