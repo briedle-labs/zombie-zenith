@@ -37,7 +37,10 @@ if (!template.includes('<!-- GAME -->') || !template.includes('<!-- LAB -->')) t
 const html = template.replace('</head>', () => '<style>' + fonts + read('lab/controls.css') + looks + '</style></head>')
   .replace('<!-- LAB -->', () => read('lab/controls.html'))
   .replace('<!-- GAME -->', () => '<script>' + outputFiles[0].text + '</script>\n<!--\n' + notices.replaceAll('-->', '-- >') + '\n-->')
-const out = staged ? 'output/look.html' : 'Zombie Zenith.html'
+// tools/journey.py builds its own copy with --out, so it never replaces the one you play.
+const named = process.argv.indexOf('--out') + 1
+const out = named ? process.argv[named] : staged ? 'output/look.html' : 'Zombie Zenith.html'
+if (!out) throw Error('--out needs a path')
 if (staged) mkdirSync('output', { recursive: true })
 writeFileSync(out, html)
 if (process.argv.includes('--site')) {

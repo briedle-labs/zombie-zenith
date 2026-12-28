@@ -30,7 +30,10 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
 ROOT = Path(__file__).resolve().parents[1]
 WINDOWS = sys.platform == "win32"
-EVIDENCE = Path(os.environ["LOCALAPPDATA"] if WINDOWS else Path.home() / ".cache") / "zombie-zenith-verify"
+EVIDENCE = Path(
+    os.environ.get("ZOMBIE_ZENITH_EVIDENCE")
+    or Path(os.environ["LOCALAPPDATA"] if WINDOWS else Path.home() / ".cache") / "zombie-zenith-verify"
+)
 # A cloud worker has no graphics card, so Chrome draws on the processor there.
 CHROME = {"channel": "chrome"} if WINDOWS else {"executable_path": shutil.which("google-chrome")}
 GRAPHICS = [] if WINDOWS else ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]

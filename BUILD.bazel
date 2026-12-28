@@ -86,6 +86,7 @@ pytest_test(
     data = [
         "tools/hear-zombie-zenith.js",
         "tools/hear-zombie-zenith.py",
+        "tools/journey.py",
     ],
 )
 

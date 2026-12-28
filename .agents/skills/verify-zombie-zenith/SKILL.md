@@ -42,6 +42,8 @@ uv run --script .agents/skills/verify-zombie-zenith/scripts/local-rooms.py drive
 
 It must end with `PASS`, then a count of signaling connections above zero. `control-zombie-zenith.py drive room` plays the same journey through the public PeerJS service. Use that only to check the service itself.
 
+To record the rescue drive with its commit and what it leaves out, use [`tools/journey.py`](features/rescue.md#record-it). It installs, builds and cleans up by itself.
+
 Use only rooms the run creates. Only `drive invite` starts a server, on this machine while it runs. Never set game state, seed records or bypass the lobby to get a pass.
 
 For combat, XP or squad record changes also run `npm test`. For simulation or playback changes see [bot playback](features/bots.md).
